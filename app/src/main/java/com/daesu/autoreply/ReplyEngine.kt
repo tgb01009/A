@@ -9,6 +9,9 @@ object ReplyEngine {
     private val emojiRegex = Regex("[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{2300}-\\x{23FF}\\u2B00-\\u2BFF\\uFE00-\\uFE0F\\u200D]+")
     private val wsRegex = Regex("\\s+")
 
+    private val greetingRegex = Regex("안녕|안뇽|반갑|반가워|반가|방가|하이|ㅎㅇ|헬로|처음\\s*뵙|인사\\s*드려")
+    private val greetingReplies = listOf("안녕하세요", "반가워요", "안녕 반가워요", "오 반갑습니다", "네 안녕하세요", "반갑습니다", "만나서 반가워요", "안녕하세요~")
+
     private val realPhotoRegex = Regex("당신\\s*사진|본인\\s*사진|진짜\\s*사진|실제\\s*사진|도용|실물\\s*맞|본인\\s*맞|프사\\s*본인|사진\\s*본인|님\\s*사진|얼굴\\s*맞|가짜\\s*사진|포토샵|보정\\s*심")
     private val realPhotoReplies = listOf("네 저 맞아요", "제 사진 맞아요", "도용 아니에요", "본인 맞아요", "왜 의심하세요?", "제 얼굴 맞아요", "직접 찍은 거예요", "진짜 제 사진요")
 
@@ -84,6 +87,7 @@ object ReplyEngine {
             if (rx.containsMatchIn(text)) return pick(room, replies)
         }
         if (likesRegex.containsMatchIn(text)) return pick(room, likesReplies)
+        if (greetingRegex.containsMatchIn(text)) return pick(room, greetingReplies)
 
         // Fallback: 50% photo auto-send / 50% text (1/3 stop-talk, 2/3 general fallback)
         if (Random.nextInt(2) == 0) return PHOTO_TOKEN
