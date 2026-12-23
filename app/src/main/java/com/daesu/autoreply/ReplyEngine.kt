@@ -9,8 +9,8 @@ object ReplyEngine {
     private val emojiRegex = Regex("[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{2300}-\\x{23FF}\\u2B00-\\u2BFF\\uFE00-\\uFE0F\\u200D]+")
     private val wsRegex = Regex("\\s+")
 
-    private val greetingRegex = Regex("안녕|안뇽|반갑|반가워|반가|방가|하이|ㅎㅇ|헬로|처음\\s*뵙|인사\\s*드려")
-    private val greetingReplies = listOf("안녕하세요", "반가워요", "안녕 반가워요", "오 반갑습니다", "네 안녕하세요", "반갑습니다", "만나서 반가워요", "안녕하세요~")
+    private val greetingRegex = Regex("안녕|안뇽|반갑|반가워|반가|방가|하이|하잉|ㅎㅇ|헬로|처음\\s*뵙|처음\\s*인사|인사\\s*드려|인사\\s*드립|만나서\\s*반|오랜만|좋은\\s*아침|좋은\\s*하루|굿모닝|맛점|맛저|식사\\s*하|밥\\s*드셨|수고\\s*하|화이팅|파이팅|잘\\s*부탁|친하게\\s*지내|친해져요")
+    private val greetingReplies = listOf("안녕하세요", "반가워요", "안녕 반가워요", "오 반갑습니다", "네 안녕하세요", "반갑습니다", "만나서 반가워요", "안녕하세요~", "네 반가워요", "좋은 하루예요")
 
     private val realPhotoRegex = Regex("당신\\s*사진|본인\\s*사진|진짜\\s*사진|실제\\s*사진|도용|실물\\s*맞|본인\\s*맞|프사\\s*본인|사진\\s*본인|님\\s*사진|얼굴\\s*맞|가짜\\s*사진|포토샵|보정\\s*심")
     private val realPhotoReplies = listOf("네 저 맞아요", "제 사진 맞아요", "도용 아니에요", "본인 맞아요", "왜 의심하세요?", "제 얼굴 맞아요", "직접 찍은 거예요", "진짜 제 사진요")
