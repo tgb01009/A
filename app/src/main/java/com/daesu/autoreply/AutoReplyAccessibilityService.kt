@@ -1,0 +1,294 @@
+package com.daesu.autoreply
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.graphics.Rect
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.accessibility.AccessibilityEvent
+import android.view.accessibility.AccessibilityNodeInfo
+import kotlin.random.Random
+
+class AutoReplyAccessibilityService : AccessibilityService() {
+
+    companion object {
+        @Volatile
+        var instance: AutoReplyAccessibilityService? = null
+    }
+
+    private val handler = Handler(Looper.getMainLooper())
+    private var lastActionAt = 0L
+    private var lastRoomHandledAt = 0L
+    private var waitingReply = false
+    private val repliedKeys = HashSet<String>()
+
+    private val tickRunnable = object : Runnable {
+        override fun run() {
+            try {
+                if (AppState.isRunning) tick()
+            } catch (t: Throwable) {
+                AppState.addLog("오류", "틱 오류: ${t.javaClass.simpleName} ${t.message}")
+            }
+            handler.postDelayed(this, 1200L)
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+        AppState.addLog("안내", "접근성 서비스 연결됨 (14개 앱 동시 지원)")
+        handler.postDelayed(tickRunnable, 800L)
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Periodic loop handles everything cleanly and avoids event storms.
+    }
+
+    override fun onInterrupt() {
+        AppState.addLog("안내", "접근성 서비스 일시 중단")
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        handler.removeCallbacks(tickRunnable)
+        instance = null
+    }
+
+    private fun tick() {
+        val now = System.currentTimeMillis()
+        if (waitingReply || now - lastActionAt < 1800L) return
+
+        val root = rootInActiveWindow ?: return
+        val pkg = root.packageName?.toString()
+        if (!TargetApps.isTarget(pkg)) return
+
+        // 1) If we are inside a chat room (EditText present), reply to the latest incoming message.
+        val edit = findEditable(root)
+        if (edit != null) {
+            if (now - lastRoomHandledAt < 3500L) return
+            val incoming = findLatestIncomingText(root)
+            if (!incoming.isNullOrBlank()) {
+                val reply = ReplyEngine.generate(pkg ?: "room", incoming)
+                lastRoomHandledAt = now
+                lastActionAt = now
+                if (reply == ReplyEngine.PHOTO_TOKEN) {
+                    AppState.addLog("사진", "인식 단어 없음 → 5단계 사진 자동 전송 실행")
+                    sendPhotoSequence()
+                } else {
+                    AppState.addLog("답장", "상대: \"$incoming\" → 보내기: \"$reply\"")
+                    sendTextReply(root, edit, reply)
+                }
+                handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 5600L)
+            }
+            return
+        }
+
+        // 2) We are on the chat list screen: find the right-side red unread badge circle and tap it directly!
+        val badge = findRightRedBadge(root)
+        if (badge != null) {
+            val r = Rect()
+            badge.getBoundsInScreen(r)
+            val txt = badge.text?.toString()?.trim() ?: badge.contentDescription?.toString()?.trim() ?: "배지"
+            AppState.addLog("감지", "빨간 동그라미($txt) 클릭 (${r.centerX()}, ${r.centerY()})")
+            lastActionAt = now
+            tap(r.centerX().toFloat(), r.centerY().toFloat())
+            return
+        }
+
+        // 3) Fallback: look for "새 대화" row badge and tap its right side
+        val newChatBadge = findNewChatRowRightEdge(root)
+        if (newChatBadge != null) {
+            val (x, y) = newChatBadge
+            AppState.addLog("감지", "'새 대화' 행 오른쪽 클릭 (${x.toInt()}, ${y.toInt()})")
+            lastActionAt = now
+            tap(x, y)
+        }
+    }
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun findRightRedBadge(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val dm = resources.displayMetrics
+        val minX = (dm.widthPixels * 0.72f).toInt()
+        val minY = dp(80)
+        val maxY = (dm.heightPixels * 0.88f).toInt()
+        val maxSize = dp(76)
+        val digitRegex = Regex("^([1-9][0-9]?|99\\+)$")
+
+        val matches = mutableListOf<Pair<Int, AccessibilityNodeInfo>>()
+        traverse(root) { n ->
+            if (!n.isVisibleToUser) return@traverse
+            val txt = n.text?.toString()?.trim().orEmpty()
+            val desc = n.contentDescription?.toString()?.trim().orEmpty()
+            val label = if (txt.isNotEmpty()) txt else desc
+            if (!digitRegex.matches(label)) return@traverse
+
+            val r = Rect()
+            n.getBoundsInScreen(r)
+            if (r.width() in 1..maxSize && r.height() in 1..maxSize &&
+                r.centerX() >= minX && r.centerY() in minY..maxY
+            ) {
+                matches.add(r.centerY() to n)
+            }
+        }
+        return matches.minByOrNull { it.first }?.second
+    }
+
+    private fun findNewChatRowRightEdge(root: AccessibilityNodeInfo): Pair<Float, Float>? {
+        val dm = resources.displayMetrics
+        val minY = dp(80)
+        val maxY = (dm.heightPixels * 0.88f).toInt()
+        var best: Pair<Int, Float>? = null
+        traverse(root) { n ->
+            if (!n.isVisibleToUser) return@traverse
+            val txt = n.text?.toString()?.trim().orEmpty()
+            if (txt == "새 대화") {
+                val r = Rect()
+                n.getBoundsInScreen(r)
+                if (r.centerY() in minY..maxY) {
+                    val key = "new_${r.centerY() / 120}"
+                    if (key !in repliedKeys && (best == null || r.centerY() < best!!.first)) {
+                        best = r.centerY() to (dm.widthPixels * 0.90f)
+                    }
+                }
+            }
+        }
+        return best?.let { it.second to it.first.toFloat() }
+    }
+
+    private fun findEditable(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        var found: AccessibilityNodeInfo? = null
+        traverse(root) { n ->
+            if (found != null) return@traverse
+            if (n.isVisibleToUser && n.isEditable) found = n
+        }
+        return found
+    }
+
+    private fun findLatestIncomingText(root: AccessibilityNodeInfo): String? {
+        val dm = resources.displayMetrics
+        val minY = dp(80)
+        val maxY = (dm.heightPixels * 0.82f).toInt()
+        val candidates = mutableListOf<Pair<Int, String>>()
+        traverse(root) { n ->
+            if (!n.isVisibleToUser || n.isEditable) return@traverse
+            val txt = n.text?.toString()?.trim().orEmpty()
+            if (txt.isEmpty() || txt.length > 200) return@traverse
+            val r = Rect()
+            n.getBoundsInScreen(r)
+            // Left/center incoming bubble area
+            if (r.centerY() in minY..maxY && r.left < dm.widthPixels * 0.65f) {
+                candidates.add(r.centerY() to txt)
+            }
+        }
+        return candidates.maxByOrNull { it.first }?.second
+    }
+
+    private fun sendTextReply(root: AccessibilityNodeInfo, edit: AccessibilityNodeInfo, reply: String) {
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, reply)
+        }
+        edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+
+        handler.postDelayed({
+            val fresh = rootInActiveWindow ?: root
+            val sendBtn = findSendButton(fresh)
+            if (sendBtn != null) {
+                sendBtn.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            } else {
+                val dm = resources.displayMetrics
+                tap(dm.widthPixels * 0.91f, dm.heightPixels * 0.885f)
+            }
+        }, 450L)
+    }
+
+    private fun findSendButton(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val dm = resources.displayMetrics
+        var found: AccessibilityNodeInfo? = null
+        traverse(root) { n ->
+            if (found != null || !n.isVisibleToUser || !n.isClickable) return@traverse
+            val label = (n.text?.toString().orEmpty() + " " + n.contentDescription?.toString().orEmpty()).trim()
+            if (label.contains("전송") || label.contains("보내기") || label.equals("send", ignoreCase = true)) {
+                val r = Rect()
+                n.getBoundsInScreen(r)
+                if (r.centerY() > dm.heightPixels * 0.55f) found = n
+            }
+        }
+        return found
+    }
+
+    private fun sendPhotoSequence() {
+        val dm = resources.displayMetrics
+        val w = dm.widthPixels.toFloat()
+        val h = dm.heightPixels.toFloat()
+        val idx = Random.nextInt(6)
+        val col = idx % 3
+        val row = idx / 3
+
+        val builder = GestureDescription.Builder()
+        fun addTap(pctX: Float, pctY: Float, startMs: Long) {
+            val x = w * pctX
+            val y = h * pctY
+            val path = Path().apply {
+                moveTo(x, y)
+                lineTo(x, y)
+            }
+            builder.addStroke(GestureDescription.StrokeDescription(path, startMs, 80L))
+        }
+
+        addTap(0.095f, 0.885f, 0L)                                           // 1) bottom-left photo icon
+        addTap((167f + col * 333f) / 1000f, (485f + row * 155f) / 1000f, 1100L) // 2) random 1 of top 6 photos
+        addTap(0.805f, 0.880f, 1900L)                                        // 3) 완료
+        addTap(0.925f, 0.088f, 3000L)                                        // 4) top-right ✓
+        addTap(0.500f, 0.880f, 4200L)                                        // 5) red 사진전송
+        dispatchGesture(builder.build(), null, null)
+    }
+
+    private fun tap(x: Float, y: Float) {
+        val path = Path().apply {
+            moveTo(x, y)
+            lineTo(x, y)
+        }
+        val g = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 60L))
+            .build()
+        dispatchGesture(g, null, null)
+    }
+
+    private fun traverse(node: AccessibilityNodeInfo?, fn: (AccessibilityNodeInfo) -> Unit) {
+        if (node == null) return
+        fn(node)
+        for (i in 0 until node.childCount) {
+            traverse(node.getChild(i), fn)
+        }
+    }
+
+    fun dumpCurrentScreen(): String {
+        val root = rootInActiveWindow ?: return "활성 화면이 없어요."
+        val dm = resources.displayMetrics
+        val sb = StringBuilder()
+        sb.appendLine("=== 화면 구조 덤프 (${root.packageName}) ===")
+        sb.appendLine("화면 크기: ${dm.widthPixels}x${dm.heightPixels} density=${dm.density}")
+        var count = 0
+        fun walk(n: AccessibilityNodeInfo?, depth: Int) {
+            if (n == null || count > 260) return
+            count++
+            val r = Rect()
+            n.getBoundsInScreen(r)
+            val txt = n.text?.toString()?.replace("\n", " ")?.take(30).orEmpty()
+            val desc = n.contentDescription?.toString()?.replace("\n", " ")?.take(30).orEmpty()
+            val vid = n.viewIdResourceName.orEmpty()
+            if (txt.isNotEmpty() || desc.isNotEmpty() || vid.isNotEmpty() || n.isClickable) {
+                sb.appendLine("${"  ".repeat(depth.coerceAtMost(8))}${n.className?.toString()?.substringAfterLast('.')} id=$vid t=\"$txt\" d=\"$desc\" (${r.left},${r.top}-${r.right},${r.bottom}) c=${n.isClickable}")
+            }
+            for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+        }
+        walk(root, 0)
+        val out = sb.toString()
+        AppState.lastScreenDump = out
+        AppState.addLog("진단", "화면 구조 기록 완료 (${count}개 노드)")
+        return out
+    }
+}

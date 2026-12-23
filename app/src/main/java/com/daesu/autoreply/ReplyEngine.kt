@@ -1,0 +1,92 @@
+package com.daesu.autoreply
+
+import kotlin.random.Random
+
+object ReplyEngine {
+    const val PHOTO_TOKEN = "__AUTO_SEND_PHOTO__"
+    private const val MAX_LEN = 10
+
+    private val emojiRegex = Regex("[\\x{1F000}-\\x{1FAFF}\\x{2600}-\\x{27BF}\\x{2300}-\\x{23FF}\\u2B00-\\u2BFF\\uFE00-\\uFE0F\\u200D]+")
+    private val wsRegex = Regex("\\s+")
+
+    private val realPhotoRegex = Regex("당신\\s*사진|본인\\s*사진|진짜\\s*사진|실제\\s*사진|도용|실물\\s*맞|본인\\s*맞|프사\\s*본인|사진\\s*본인|님\\s*사진|얼굴\\s*맞|가짜\\s*사진|포토샵|보정\\s*심")
+    private val realPhotoReplies = listOf("네 저 맞아요", "제 사진 맞아요", "도용 아니에요", "본인 맞아요", "왜 의심하세요?", "제 얼굴 맞아요", "직접 찍은 거예요", "진짜 제 사진요")
+
+    private val sojuRegex = Regex("(?<![0-9])([12])\\s*병|(한|두)\\s*병")
+    private val sojuReplies = listOf("잘드시네 전 조금요", "오 잘 드시네요", "전 조금 마셔요", "주량 좋으시네요", "대단하시네요", "전 반병 마셔요", "꽤 잘 드시네요", "전 약한 편이에요", "전 조금씩 마셔요", "금방 취해요 전")
+
+    private val desireRegex = Regex("성욕|욕구|욕정|색욕|정욕|성충동|성적|야릇|꼴리|꼴려|발정|욕망|19금|달아올|달아오르|야한\\s*생각|야한\\s*얘기")
+    private val desireReplies = listOf("저도 좀 있어요", "저도 가끔 그래요", "그 마음 이해해요", "저도 조금 있어요", "솔직히 좀 있어요", "저도 비슷한 편요", "가끔 그럴 때 있죠", "저도 없진 않아요", "자연스러운 거죠", "다들 좀 그렇죠")
+
+    private val hobbyAskRegex = Regex("취미|여가|관심사|쉴\\s*때\\s*뭐|쉬는\\s*날\\s*뭐|주말에\\s*뭐|심심할\\s*때|평소에\\s*뭐|뭐\\s*하고\\s*노|좋아하는\\s*거")
+    private val hobbyAskReplies = listOf("영화 보고 쉬어요", "음악 듣고 있어요", "산책 자주 해요", "맛집 찾아다녀요", "카페 가는 거요", "집에서 넷플 봐요", "운동 조금씩 해요", "여행 좋아해요", "유튜브 많이 봐요", "드라이브 좋아해요")
+
+    private val locRegex = Regex("어디신가요|어디세요|어디에?\\s*살|어디\\s*사|어느\\s*지역|거주지|사는\\s*곳|동네가?\\s*어디")
+    private val locReplies = listOf("프로필 봐주세요", "프로필에 있어요", "프로필 확인해요", "프로필 보시면 돼요", "프로필 참고해요", "거기 적혀 있어요")
+
+    private val meetRegex = Regex("데이트|만나자|만날래|만나요|볼래요|보실래요|한잔\\s*할|밥\\s*먹을|커피\\s*마실|언제\\s*시간|시간\\s*되시")
+    private val meetReplies = listOf("왜 만나고 싶어요?", "왜 보고 싶어요?", "천천히 알아가요", "여기서 더 얘기해요", "조금 더 친해져요", "대화부터 해봐요")
+
+    private val hobbyGroups: List<Pair<Regex, List<String>>> = listOf(
+        Regex("운동|헬스") to listOf("헬스 자주 가세요?", "무슨 운동 하세요?", "몇 년째 하세요?", "주 몇 회 하세요?", "체력 좋으시네요"),
+        Regex("등산") to listOf("어디 산 가세요?", "정상까지 가세요?", "자주 등산하세요?", "야간 산행도 해요?", "체력 좋으시네요"),
+        Regex("낚시") to listOf("바다 민물 어디요?", "주로 뭐 잡으세요?", "자주 출조하세요?", "회도 좋아하세요?", "손맛 좋으시죠?"),
+        Regex("요가|필라테스") to listOf("얼마나 하셨어요?", "집에서도 하세요?", "주 몇 회 가세요?", "체형 교정 되죠?", "꾸준하시네요"),
+        Regex("수영") to listOf("자유형 잘하세요?", "어느 영법 좋아요?", "자주 다니세요?", "체력 좋으시네요", "물 안 무서워요?"),
+        Regex("러닝|조깅") to listOf("몇 키로 뛰세요?", "아침 저녁 언제요?", "한강에서 뛰세요?", "마라톤도 하세요?", "부지런하시네요"),
+        Regex("골프") to listOf("필드 자주 가세요?", "구력 얼마세요?", "스크린도 치세요?", "백돌이 넘으셨죠?", "멋진 취미네요"),
+        Regex("자전거|라이딩") to listOf("한강 라이딩해요?", "어디로 타세요?", "로드 타세요?", "자주 라이딩해요?", "시원하시겠어요"),
+        Regex("캠핑") to listOf("어디 캠핑 가세요?", "차박도 하세요?", "장비 많으세요?", "불멍 좋아하세요?", "감성 있으시네요"),
+        Regex("드라이브") to listOf("어디로 가세요?", "야경 보러 가세요?", "차종이 뭐예요?", "해안도로 좋아요?", "기분 전환 좋죠?"),
+        Regex("여행") to listOf("해외여행 좋아해요?", "어디가 좋았어요?", "국내 해외 어디요?", "또 가고 싶으세요?", "혼자도 잘 가세요?"),
+        Regex("독서") to listOf("어떤 책 보세요?", "장르 뭐 좋아해요?", "몇 권씩 보세요?", "전자책도 보세요?", "추천할 책 있어요?"),
+        Regex("영화|넷플") to listOf("요즘 뭐 보세요?", "장르 뭐 좋아해요?", "추천할 거 있어요?", "극장 자주 가세요?", "공포도 잘 보세요?"),
+        Regex("음악|노래") to listOf("뭐 즐겨 들으세요?", "발라드 좋아해요?", "추천곡 있으세요?", "노래 잘하세요?", "콘서트도 가세요?"),
+        Regex("요리|베이킹") to listOf("뭐 잘 만드세요?", "한식 양식 어디요?", "자주 해 드세요?", "디저트도 해요?", "손재주 좋으시네요"),
+        Regex("맛집|카페") to listOf("추천할 곳 있어요?", "단골집 있으세요?", "커피 좋아하세요?", "디저트 좋아해요?", "지역 어디 가세요?"),
+        Regex("게임") to listOf("무슨 게임 하세요?", "피시방 가세요?", "플스도 있으세요?", "매일 하시는 편요?", "잘하시나 봐요"),
+        Regex("사진\\s*찍") to listOf("풍경 잘 찍으세요?", "카메라 있으세요?", "인물도 찍으세요?", "출사 자주 가세요?", "감성 있으시네요"),
+        Regex("그림|캘리") to listOf("어떤 그림 그려요?", "유화 수채 어디요?", "오래 그리셨어요?", "전시도 보러가요?", "손재주 좋으시네요"),
+        Regex("반려견|산책") to listOf("무슨 종이에요?", "이름이 뭐예요?", "산책 자주 해요?", "몇 살 됐어요?", "너무 귀엽겠어요")
+    )
+
+    private val likesRegex = Regex("좋아해요|좋아해|좋아요|호감\\s*있|호감\\s*가|반했|마음에\\s*들|맘에\\s*들|설레요|설렌다|끌려요|매력\\s*있|예쁘세요|예뻐요|이뻐요|귀여워요|호감이")
+    private val likesReplies = listOf("오 감사해요", "기분 좋네요", "어디가 좋아요?", "쑥스럽네요", "저도 좋아요", "말씀 예쁘시네요", "설레는데요?", "감사합니다")
+
+    private val stopTalkReplies = listOf("대화 그만해요", "여기까지 해요", "이제 그만할게요", "대화 종료할게요", "이만 줄일게요")
+    private val fallbackReplies = listOf("오 그렇군요", "아하 ㅎㅎ", "맞아요", "그렇네요", "오호", "참 좋네요", "아! 그렇군요", "그런가요?", "오 좋네요", "그래요?", "아하, 그렇네요")
+
+    private val lastByRoom = HashMap<String, String>()
+
+    fun sanitize(raw: String): String {
+        val noEmoji = emojiRegex.replace(raw, "")
+        val collapsed = wsRegex.replace(noEmoji, " ").trim()
+        return if (collapsed.length > MAX_LEN) collapsed.take(MAX_LEN).trim() else collapsed
+    }
+
+    private fun pick(room: String, list: List<String>): String {
+        val prev = lastByRoom[room]
+        val candidates = if (list.size > 1 && prev != null) list.filter { it != prev } else list
+        val chosen = sanitize(candidates[Random.nextInt(candidates.size)])
+        lastByRoom[room] = chosen
+        return chosen
+    }
+
+    fun generate(room: String, incoming: String): String {
+        val text = incoming.trim()
+        if (realPhotoRegex.containsMatchIn(text)) return pick(room, realPhotoReplies)
+        if (sojuRegex.containsMatchIn(text)) return pick(room, sojuReplies)
+        if (desireRegex.containsMatchIn(text)) return pick(room, desireReplies)
+        if (hobbyAskRegex.containsMatchIn(text)) return pick(room, hobbyAskReplies)
+        if (locRegex.containsMatchIn(text)) return pick(room, locReplies)
+        if (meetRegex.containsMatchIn(text)) return pick(room, meetReplies)
+        for ((rx, replies) in hobbyGroups) {
+            if (rx.containsMatchIn(text)) return pick(room, replies)
+        }
+        if (likesRegex.containsMatchIn(text)) return pick(room, likesReplies)
+
+        // Fallback: 50% photo auto-send / 50% text (1/3 stop-talk, 2/3 general fallback)
+        if (Random.nextInt(2) == 0) return PHOTO_TOKEN
+        return if (Random.nextInt(3) == 0) pick(room, stopTalkReplies) else pick(room, fallbackReplies)
+    }
+}

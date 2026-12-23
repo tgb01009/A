@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">톡 자동답장 v2</string>
+    <string name="accessibility_desc">14개 채팅 앱의 대화 목록에서 오른쪽 빨간 동그라미(안 읽음 배지)를 눌러 입장하고, 설정한 단답형 규칙 및 사진으로 자동 답장합니다.</string>
+</resources>
