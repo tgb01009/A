@@ -12,6 +12,37 @@ object ReplyEngine {
     private val greetingRegex = Regex("안녕|안뇽|반갑|반가워|반가|방가|하이|하잉|ㅎㅇ|헬로|처음\\s*뵙|처음\\s*인사|인사\\s*드려|인사\\s*드립|만나서\\s*반|오랜만|좋은\\s*아침|좋은\\s*하루|굿모닝|맛점|맛저|식사\\s*하|밥\\s*드셨|수고\\s*하|화이팅|파이팅|잘\\s*부탁|친하게\\s*지내|친해져요")
     private val greetingReplies = listOf("안녕하세요", "반가워요", "안녕 반가워요", "오 반갑습니다", "네 안녕하세요", "반갑습니다", "만나서 반가워요", "안녕하세요~", "네 반가워요", "좋은 하루예요")
 
+    // +100 everyday Korean chat trigger phrases (10 categories)
+    private val contactRegex = Regex("카톡|카카오톡|톡\\s*아이디|라인\\s*아이디|텔레그램|인스타|번호\\s*좀|전번|연락처|전화\\s*가능|통화\\s*돼|통화할래")
+    private val contactReplies = listOf("여기서 얘기해요", "아직은 좀 일러요", "좀 더 친해져요", "앱에서 대화해요", "천천히 알아가요", "여기 편해요 전")
+
+    private val ageRegex = Regex("몇\\s*살|나이가|연세가|몇\\s*년생|동갑|나이\\s*어떻|실례지만\\s*나이|동안이|어리시|누나|오빠|형님|언니")
+    private val ageReplies = listOf("프로필 봐주세요", "몇 살 같아요?", "비밀로 할게요", "비슷할 거 같아요", "맞춰 보실래요?", "프로필에 있어요")
+
+    private val jobRegex = Regex("직업|무슨\\s*일|어떤\\s*일|회사원|직장인|자영업|프리랜서|출근|퇴근|야근|월요병|일\\s*힘들|업무|바쁘시|회사가")
+    private val jobReplies = listOf("무슨 일 하세요?", "오늘 고생 많았죠", "전 사무직이에요", "야근 힘들겠어요", "일 적성에 맞아요?", "퇴근하고 뭐해요?", "푹 쉬셔야죠", "파이팅 하세요")
+
+    private val weatherMoodRegex = Regex("날씨|비\\s*오|비와|눈\\s*오|추워|춥네|더워|덥네|미세먼지|흐리네|피곤|졸려|지치네|힘들어|우울해|기분\\s*좋|컨디션|감기")
+    private val weatherMoodReplies = listOf("몸 잘 챙기세요", "오늘 푹 쉬어요", "따뜻하게 입어요", "기분 푸세요~", "무슨 일 있어요?", "저도 좀 그래요", "맛있는 거 드세요", "일찍 쉬세요")
+
+    private val foodRegex = Regex("점심|저녁|아침\\s*먹|야식|배고파|뭐\\s*먹|치킨|피자|삼겹살|고기\\s*먹|라면|국밥|초밥|커피|아아|라떼|디저트|배불러")
+    private val foodReplies = listOf("맛있겠네요!", "뭐 드셨어요?", "저도 먹고 싶네요", "전 한식 좋아해요", "커피 좋아하세요?", "야식 최고죠", "든든하게 드세요", "추천 메뉴 있어요?")
+
+    private val drinkGeneralRegex = Regex("술\\s*좋아|한잔\\s*하|술자리|회식|소맥|맥주|와인|위스키|하이볼|막걸리|취했|숙취")
+    private val drinkGeneralReplies = listOf("조금씩 마셔요", "무슨 술 좋아요?", "과음은 조심해요", "숙취 괜찮으세요?", "분위기 좋죠", "회식 힘드시죠", "안주 뭐 좋아요?", "가볍게 좋아요")
+
+    private val dailyPlanRegex = Regex("뭐\\s*하세요|뭐해|뭐해요|지금\\s*뭐|오늘\\s*뭐|주말에\\s*뭐|심심해|심심하|할\\s*거\\s*없|놀고\\s*싶|쉬는\\s*날|휴가|연휴|약속\\s*있")
+    private val dailyPlanReplies = listOf("그냥 쉬고 있어요", "심심할 땐 수다죠", "주말 계획 있어요?", "잠깐 쉬는 중요", "집에서 편히 쉬어요", "저도 심심했어요", "오늘 뭐 하셨어요?", "같이 얘기해요")
+
+    private val complimentRegex = Regex("멋지|멋있|잘생|센스|목소리|웃는\\s*거|미소|스타일|패션|분위기|착하|성격\\s*좋|다정하|매너")
+    private val complimentReplies = listOf("고마워요~", "기분 좋네요", "과찬이세요!", "말씀 잘하시네요", "감사합니다", "쑥스럽네요")
+
+    private val personalityRegex = Regex("mbti|MBTI|성격이|성격\\s*어때|이상형|연애\\s*스타일|혈액형|별자리|외향|내향|집순이|집돌이")
+    private val personalityReplies = listOf("편한 사람 좋아요", "뭐 나오셨어요?", "다정한 분 좋아요", "대화 통하면 좋죠", "전 집순이 편요", "성격 어떤 편요?")
+
+    private val nightByeRegex = Regex("잘\\s*자|잘자요|굿밤|굿나잇|꿈꿔|자러\\s*가|먼저\\s*잘|졸려서|내일\\s*얘기|내일\\s*봐|다음에\\s*얘기")
+    private val nightByeReplies = listOf("잘 자요~", "좋은 꿈 꾸세요", "내일 또 얘기해요", "푹 주무세요", "오늘 고생했어요", "굿밤 되세요")
+
     private val realPhotoRegex = Regex("당신\\s*사진|본인\\s*사진|진짜\\s*사진|실제\\s*사진|도용|실물\\s*맞|본인\\s*맞|프사\\s*본인|사진\\s*본인|님\\s*사진|얼굴\\s*맞|가짜\\s*사진|포토샵|보정\\s*심")
     private val realPhotoReplies = listOf("네 저 맞아요", "제 사진 맞아요", "도용 아니에요", "본인 맞아요", "왜 의심하세요?", "제 얼굴 맞아요", "직접 찍은 거예요", "진짜 제 사진요")
 
@@ -85,7 +116,17 @@ object ReplyEngine {
         for ((rx, replies) in hobbyGroups) {
             if (rx.containsMatchIn(text)) return pick(room, replies)
         }
+        if (contactRegex.containsMatchIn(text)) return pick(room, contactReplies)
         if (likesRegex.containsMatchIn(text)) return pick(room, likesReplies)
+        if (ageRegex.containsMatchIn(text)) return pick(room, ageReplies)
+        if (jobRegex.containsMatchIn(text)) return pick(room, jobReplies)
+        if (weatherMoodRegex.containsMatchIn(text)) return pick(room, weatherMoodReplies)
+        if (foodRegex.containsMatchIn(text)) return pick(room, foodReplies)
+        if (drinkGeneralRegex.containsMatchIn(text)) return pick(room, drinkGeneralReplies)
+        if (dailyPlanRegex.containsMatchIn(text)) return pick(room, dailyPlanReplies)
+        if (complimentRegex.containsMatchIn(text)) return pick(room, complimentReplies)
+        if (personalityRegex.containsMatchIn(text)) return pick(room, personalityReplies)
+        if (nightByeRegex.containsMatchIn(text)) return pick(room, nightByeReplies)
         if (greetingRegex.containsMatchIn(text)) return pick(room, greetingReplies)
 
         // Fallback: 50% photo auto-send / 50% general fallback text
