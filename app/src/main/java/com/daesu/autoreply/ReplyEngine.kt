@@ -56,7 +56,6 @@ object ReplyEngine {
     private val likesRegex = Regex("좋아해요|좋아해|좋아요|호감\\s*있|호감\\s*가|반했|마음에\\s*들|맘에\\s*들|설레요|설렌다|끌려요|매력\\s*있|예쁘세요|예뻐요|이뻐요|귀여워요|호감이")
     private val likesReplies = listOf("오 감사해요", "기분 좋네요", "어디가 좋아요?", "쑥스럽네요", "저도 좋아요", "말씀 예쁘시네요", "설레는데요?", "감사합니다")
 
-    private val stopTalkReplies = listOf("대화 그만해요", "여기까지 해요", "이제 그만할게요", "대화 종료할게요", "이만 줄일게요")
     private val fallbackReplies = listOf("오 그렇군요", "아하 ㅎㅎ", "맞아요", "그렇네요", "오호", "참 좋네요", "아! 그렇군요", "그런가요?", "오 좋네요", "그래요?", "아하, 그렇네요")
 
     private val lastByRoom = HashMap<String, String>()
@@ -89,8 +88,8 @@ object ReplyEngine {
         if (likesRegex.containsMatchIn(text)) return pick(room, likesReplies)
         if (greetingRegex.containsMatchIn(text)) return pick(room, greetingReplies)
 
-        // Fallback: 50% photo auto-send / 50% text (1/3 stop-talk, 2/3 general fallback)
+        // Fallback: 50% photo auto-send / 50% general fallback text
         if (Random.nextInt(2) == 0) return PHOTO_TOKEN
-        return if (Random.nextInt(3) == 0) pick(room, stopTalkReplies) else pick(room, fallbackReplies)
+        return pick(room, fallbackReplies)
     }
 }
