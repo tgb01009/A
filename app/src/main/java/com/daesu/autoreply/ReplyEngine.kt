@@ -13,8 +13,8 @@ object ReplyEngine {
     private val greetingReplies = listOf("안녕하세요", "반가워요", "안녕 반가워요", "오 반갑습니다", "네 안녕하세요", "반갑습니다", "만나서 반가워요", "안녕하세요~", "네 반가워요", "좋은 하루예요")
 
     // +100 everyday Korean chat trigger phrases (10 categories)
-    private val contactRegex = Regex("카톡|카카오톡|톡\\s*아이디|라인\\s*아이디|텔레그램|인스타|번호\\s*좀|전번|연락처|전화\\s*가능|통화\\s*돼|통화할래")
-    private val contactReplies = listOf("여기서 얘기해요", "아직은 좀 일러요", "좀 더 친해져요", "앱에서 대화해요", "천천히 알아가요", "여기 편해요 전")
+    private val contactRegex = Regex("카톡|카카오톡|톡\\s*아이디|라인|텔레그램|텔레|오픈채팅|옵챗|보이스톡|영상통화|영통|인스타|페메|디스코드|번호\\s*좀|번호\\s*알려|전번|연락처|전화\\s*가능|전화\\s*하자|전화해|통화\\s*돼|통화할래|통화\\s*하자|문자\\s*하자")
+    private val contactReplies = listOf("안 돼요", "죄송해요 안돼요", "번호 못 드려요", "연락처 안 돼요", "카톡 안 해요", "전화는 안 돼요", "라인 안 써요", "외부는 안 돼요", "여기에서만 해요", "거절할게요")
 
     private val ageRegex = Regex("몇\\s*살|나이가|연세가|몇\\s*년생|동갑|나이\\s*어떻|실례지만\\s*나이|동안이|어리시|누나|오빠|형님|언니")
     private val ageReplies = listOf("프로필 봐주세요", "몇 살 같아요?", "비밀로 할게요", "비슷할 거 같아요", "맞춰 보실래요?", "프로필에 있어요")
