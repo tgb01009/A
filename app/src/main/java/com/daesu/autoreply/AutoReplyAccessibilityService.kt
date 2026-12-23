@@ -31,7 +31,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
             } catch (t: Throwable) {
                 AppState.addLog("오류", "틱 오류: ${t.javaClass.simpleName} ${t.message}")
             }
-            handler.postDelayed(this, 1200L)
+            handler.postDelayed(this, 2200L)
         }
     }
 
@@ -58,7 +58,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
 
     private fun tick() {
         val now = System.currentTimeMillis()
-        if (waitingReply || now - lastActionAt < 1800L) return
+        if (waitingReply || now - lastActionAt < 2800L) return
 
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString()
@@ -67,7 +67,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
         // 1) If we are inside a chat room (EditText present), reply to the latest incoming message.
         val edit = findEditable(root)
         if (edit != null) {
-            if (now - lastRoomHandledAt < 3500L) return
+            if (now - lastRoomHandledAt < 4500L) return
             val incoming = findLatestIncomingText(root)
             if (!incoming.isNullOrBlank()) {
                 val reply = ReplyEngine.generate(pkg ?: "room", incoming)
@@ -80,7 +80,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
                     AppState.addLog("답장", "상대: \"$incoming\" → 보내기: \"$reply\"")
                     sendTextReply(root, edit, reply)
                 }
-                handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 5600L)
+                handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 9600L)
             }
             return
         }
@@ -201,7 +201,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
                 val dm = resources.displayMetrics
                 tap(dm.widthPixels * 0.91f, dm.heightPixels * 0.885f)
             }
-        }, 450L)
+        }, 1450L)
     }
 
     private fun findSendButton(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
@@ -239,10 +239,10 @@ class AutoReplyAccessibilityService : AccessibilityService() {
         }
 
         addTap(0.095f, 0.885f, 0L)                                           // 1) bottom-left photo icon
-        addTap((167f + col * 333f) / 1000f, (485f + row * 155f) / 1000f, 1100L) // 2) random 1 of top 6 photos
-        addTap(0.805f, 0.880f, 1900L)                                        // 3) 완료
-        addTap(0.925f, 0.088f, 3000L)                                        // 4) top-right ✓
-        addTap(0.500f, 0.880f, 4200L)                                        // 5) red 사진전송
+        addTap((167f + col * 333f) / 1000f, (485f + row * 155f) / 1000f, 2100L) // 2) random 1 of top 6 photos (+1s)
+        addTap(0.805f, 0.880f, 3900L)                                        // 3) 완료 (+1s)
+        addTap(0.925f, 0.088f, 6000L)                                        // 4) top-right ✓ (+1s)
+        addTap(0.500f, 0.880f, 8200L)                                        // 5) red 사진전송 (+1s)
         dispatchGesture(builder.build(), null, null)
     }
 
