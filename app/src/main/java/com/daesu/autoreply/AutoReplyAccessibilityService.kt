@@ -24,6 +24,8 @@ class AutoReplyAccessibilityService : AccessibilityService() {
     private var lastRefreshAt = 0L
     private var pendingRefreshAfterBack = false
     private var waitingReply = false
+    private var waitingReplyStartedAt = 0L
+    private var lastRepliedIncoming = ""
     private val repliedKeys = HashSet<String>()
 
     private val tickRunnable = object : Runnable {
@@ -60,6 +62,10 @@ class AutoReplyAccessibilityService : AccessibilityService() {
 
     private fun tick() {
         val now = System.currentTimeMillis()
+        // Safety release in case a previous back sequence got stuck for >22s
+        if (waitingReply && now - waitingReplyStartedAt > 22_000L) {
+            waitingReply = false
+        }
         if (waitingReply || now - lastActionAt < 3800L) return
 
         val root = rootInActiveWindow ?: return
@@ -72,20 +78,35 @@ class AutoReplyAccessibilityService : AccessibilityService() {
             if (now - lastRoomHandledAt < 5500L) return
             val incoming = findLatestIncomingText(root)
             if (!incoming.isNullOrBlank()) {
+                if (incoming == lastRepliedIncoming && now - lastRoomHandledAt < 30_000L) {
+                    // Already replied to this exact incoming message; just try going back again
+                    waitingReply = true
+                    waitingReplyStartedAt = now
+                    scheduleBackToList(500L)
+                    return
+                }
                 val reply = ReplyEngine.generate(pkg ?: "room", incoming)
                 lastRoomHandledAt = now
                 lastActionAt = now
+                lastRepliedIncoming = incoming
+                waitingReply = true
+                waitingReplyStartedAt = now
                 if (reply == ReplyEngine.PHOTO_TOKEN) {
                     AppState.addLog("사진", "인식 단어 없음 → 5단계 사진 자동 전송 실행")
                     sendPhotoSequence()
+                    scheduleBackToList(13600L)
                 } else {
                     AppState.addLog("답장", "상대: \"$incoming\" → 보내기: \"$reply\"")
                     sendTextReply(root, edit, reply)
+                    // 3 send clicks finish at 4.05s, so start back-arrow clicks at 5.5s
+                    scheduleBackToList(5500L)
                 }
-                scheduleBackToList(13600L)
             }
             return
         }
+
+        // Back on chat list: clear room lock memory for the next message
+        lastRepliedIncoming = ""
 
         // 2) We are on the chat list screen: find the right-side red unread badge circle and tap it directly!
         val badge = findRightRedBadge(root)
@@ -300,6 +321,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
     }
 
     private fun triggerRefreshAfterReturn() {
+        waitingReply = false
         if (!pendingRefreshAfterBack) return
         pendingRefreshAfterBack = false
         handler.postDelayed({
@@ -323,6 +345,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
                 // Stop if we already left the chat room (prevents exiting the app)
                 if (fresh != null && findEditable(fresh) == null) {
                     AppState.addLog("뒤로가기", "대화목록 복귀 확인 (${idx + 1}/3 생략)")
+                    lastRepliedIncoming = ""
                     triggerRefreshAfterReturn()
                     return@postDelayed
                 }
@@ -337,6 +360,8 @@ class AutoReplyAccessibilityService : AccessibilityService() {
                         if (after != null && findEditable(after) != null) {
                             performGlobalAction(GLOBAL_ACTION_BACK)
                             AppState.addLog("뒤로가기", "시스템 뒤로가기 보조 실행")
+                        } else {
+                            lastRepliedIncoming = ""
                         }
                         triggerRefreshAfterReturn()
                     }, 600L)
