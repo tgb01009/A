@@ -169,6 +169,14 @@ object ReplyEngine {
         Regex("반려견|산책") to listOf("무슨 종이에요?", "이름이 뭐예요?", "산책 자주 해요?", "몇 살 됐어요?", "너무 귀엽겠어요")
     )
 
+    private val prettyRegex = Regex("예쁘|예뻐|예쁘시|이쁘|이뻐|이쁘시|미인|미녀|여신|귀엽|귀여우|귀여워|상큼|청순|단아|섹시|화사|인형\\s*같|존예|얼굴\\s*이")
+    private val prettyReplies = listOf(
+        "오 감사해요", "기분 좋네요", "쑥스럽네요", "과찬이세요", "부끄럽네요",
+        "고마워요~", "사진이 잘 나왔죠", "실물도 괜찮아요", "어디가 예뻐요?", "칭찬 감사합니다",
+        "말씀 예쁘시네요", "기분 좋아지네요", "다들 그러시네요", "관리 덕분이에요", "사진빨이에요",
+        "오늘 기분 좋네요", "칭찬에 약해요", "눈이 높으시네요", "고맙습니다", "오빠도 멋있어요"
+    )
+
     private val likesRegex = Regex("좋아해요|좋아해|좋아요|호감\\s*있|호감\\s*가|반했|마음에\\s*들|맘에\\s*들|설레요|설렌다|끌려요|매력\\s*있|예쁘세요|예뻐요|이뻐요|귀여워요|호감이")
     private val likesReplies = listOf("오 감사해요", "기분 좋네요", "어디가 좋아요?", "쑥스럽네요", "저도 좋아요", "말씀 예쁘시네요", "설레는데요?", "감사합니다")
 
@@ -255,6 +263,7 @@ object ReplyEngine {
             if (rx.containsMatchIn(text)) return pick(room, replies)
         }
         if (contactRegex.containsMatchIn(text)) return pick(room, contactReplies)
+        if (prettyRegex.containsMatchIn(text)) return pick(room, prettyReplies)
         if (likesRegex.containsMatchIn(text)) return pick(room, likesReplies)
         if (ageRegex.containsMatchIn(text)) return pick(room, ageReplies)
         if (jobRegex.containsMatchIn(text)) return pick(room, jobReplies)
