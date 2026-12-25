@@ -21,6 +21,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var lastActionAt = 0L
     private var lastRoomHandledAt = 0L
+    private var lastRefreshAt = 0L
     private var waitingReply = false
     private val repliedKeys = HashSet<String>()
 
@@ -104,6 +105,15 @@ class AutoReplyAccessibilityService : AccessibilityService() {
             AppState.addLog("감지", "'새 대화' 행 오른쪽 클릭 (${x.toInt()}, ${y.toInt()})")
             lastActionAt = now
             tap(x, y)
+            return
+        }
+
+        // 4) Idle on chat list with no unread badge: pull-to-refresh every 10s
+        if (now - lastRefreshAt >= 10_000L) {
+            lastRefreshAt = now
+            lastActionAt = now
+            AppState.addLog("새로고침", "대기 중 → 위에서 아래로 당겨서 새로고침")
+            pullToRefresh()
         }
     }
 
@@ -244,6 +254,21 @@ class AutoReplyAccessibilityService : AccessibilityService() {
         addTap(0.925f, 0.088f, 9000L)                                        // 4) top-right ✓ (+1s)
         addTap(0.500f, 0.880f, 12200L)                                       // 5) red 사진전송 (+1s)
         dispatchGesture(builder.build(), null, null)
+    }
+
+    private fun pullToRefresh() {
+        val dm = resources.displayMetrics
+        val x = dm.widthPixels * 0.50f
+        val startY = dm.heightPixels * 0.30f
+        val endY = dm.heightPixels * 0.72f
+        val path = Path().apply {
+            moveTo(x, startY)
+            lineTo(x, endY)
+        }
+        val g = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 500L))
+            .build()
+        dispatchGesture(g, null, null)
     }
 
     private fun tap(x: Float, y: Float) {
