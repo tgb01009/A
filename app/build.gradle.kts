@@ -11,8 +11,8 @@ android {
         applicationId = "com.daesu.autoreply"
         minSdk = 24
         targetSdk = 34
-        versionCode = 34
-        versionName = "2.3.7"
+        versionCode = 35
+        versionName = "2.3.8"
     }
 
     buildTypes {
