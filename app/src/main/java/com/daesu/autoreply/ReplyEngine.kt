@@ -81,6 +81,16 @@ object ReplyEngine {
     private val profileCheckRegex = Regex("프로필\\s*보|프로필\\s*봤|프로필\\s*확인|프사\\s*보|프사\\s*봤|소개\\s*글\\s*보|소개글\\s*보|내\\s*프로필")
     private val profileCheckReplies = listOf("네 봤어요", "네 봤습니다", "방금 봤어요", "네 확인했어요", "아까 봤어요", "네 다 봤어요", "봤어요 괜찮네요", "네 잘 봤어요")
 
+    private val pointRegex = Regex("포인트|포인|핀|(?<![A-Za-z])[pP](?![A-Za-z])|캐시|코인|크레딧|유료|과금|현질|결제|무료\\s*대화|공짜|다\\s*썼|다\\s*써|소진|바닥\\s*났|모자라|떨어졌|부족해|돈\\s*나가|돈\\s*들어|돈\\s*아까|아껴\\s*써|답장\\s*아껴|메세지\\s*비|메시지\\s*비|충전해야|충전이|알림\\s*포인트")
+    private val pointReplies = listOf(
+        "못 만나는 건가요?", "만나기 전 대화요", "기다려드릴까요", "아쉬운데 괜찮아요", "천천히 답하세요",
+        "충전하고 오실래요?", "언제쯤 괜찮으세요?", "나중에 또 얘기해요", "조금만 더 얘기해요", "오늘 뭐 하셨어요?",
+        "식사는 하셨나요?", "어디 사시는 편요?", "무슨 일 하세요?", "쉬는 날 뭐 해요?", "취미가 뭐예요?",
+        "저녁은 드셨어요?", "커피 좋아하세요?", "요즘 바쁘신가요?", "기분은 어떠세요?", "주말 계획 있어요?",
+        "오늘 날씨 어땠어요", "영화 좋아하세요?", "음악 즐겨 들으세요", "술은 좀 드세요?", "운동 자주 하세요?",
+        "여행 좋아하세요?", "언제 시간 되세요?", "잠은 잘 주무세요?", "무슨 얘기 좋아요?", "제가 기다릴게요"
+    )
+
     private val dailyGroups: List<Pair<Regex, List<String>>> = listOf(
         Regex("심심") to listOf("저도 좀 그래요", "지금 뭐 하세요?", "시간 안 가네요", "편히 쉬세요", "수다 떠시면 돼요"),
         Regex("고민|걱정") to listOf("잘 풀릴 거예요", "무슨 일 있어요?", "너무 애쓰지 마요", "천천히 생각해요", "마음 쓰이시겠네요"),
@@ -207,6 +217,7 @@ object ReplyEngine {
         if (positionRegex.containsMatchIn(text)) return pick(room, positionReplies)
         if (pervertRegex.containsMatchIn(text)) return pick(room, pervertReplies)
         if (profileCheckRegex.containsMatchIn(text)) return pick(room, profileCheckReplies)
+        if (pointRegex.containsMatchIn(text)) return pick(room, pointReplies)
         if (hobbyAskRegex.containsMatchIn(text)) return pick(room, hobbyAskReplies)
         if (locRegex.containsMatchIn(text)) return pick(room, locReplies)
         if (regionAnswerRegex.containsMatchIn(text)) return pick(room, regionAnswerReplies)
