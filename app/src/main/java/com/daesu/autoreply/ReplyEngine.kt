@@ -70,6 +70,14 @@ object ReplyEngine {
     private val positionRegex = Regex("체위|뒤치기|앞치기|가위치기|정상위|후배위|기승위")
     private val positionReplies = listOf("뒤치기", "앞치기", "가위치기", "오빠는 뭐가좋아?", "뒤치기가 좋아요", "앞치기 어때요?", "가위치기요", "뭐가 제일 좋아요?")
 
+    private val pervertRegex = Regex("변태|응큼|음란|색골|음흉|호색|바람둥이|나쁜남자|늑대|야행성|야한놈")
+    private val pervertReplies = listOf(
+        "저도 변태에요", "저도 그래요", "저도 비슷한 편요", "조금 그래요", "저도 조금요",
+        "솔직해서 좋네요", "우리 비슷하네요", "숨길 거 없죠", "저도 없진 않아요", "다들 그렇죠 뭐",
+        "그런 면 있어요", "저도 가끔 그래요", "괜찮아요 저도요", "어느 정도는요", "인정할게요",
+        "저도 마찬가지요", "조금은 변태에요", "나쁘지 않네요", "솔직한 게 좋죠", "이해해요 저도요"
+    )
+
     private val hobbyAskRegex = Regex("취미|여가|관심사|쉴\\s*때\\s*뭐|쉬는\\s*날\\s*뭐|주말에\\s*뭐|심심할\\s*때|평소에\\s*뭐|뭐\\s*하고\\s*노|좋아하는\\s*거")
     private val hobbyAskReplies = listOf("영화 보고 쉬어요", "음악 듣고 있어요", "산책 자주 해요", "맛집 찾아다녀요", "카페 가는 거요", "집에서 넷플 봐요", "운동 조금씩 해요", "여행 좋아해요", "유튜브 많이 봐요", "드라이브 좋아해요")
 
@@ -144,6 +152,7 @@ object ReplyEngine {
         if (massageRegex.containsMatchIn(text)) return pick(room, massageReplies)
         if (tastyRegex.containsMatchIn(text)) return pick(room, tastyReplies)
         if (positionRegex.containsMatchIn(text)) return pick(room, positionReplies)
+        if (pervertRegex.containsMatchIn(text)) return pick(room, pervertReplies)
         if (hobbyAskRegex.containsMatchIn(text)) return pick(room, hobbyAskReplies)
         if (locRegex.containsMatchIn(text)) return pick(room, locReplies)
         if (regionAnswerRegex.containsMatchIn(text)) return pick(room, regionAnswerReplies)
