@@ -58,6 +58,9 @@ object ReplyEngine {
     private val hereTalkRegex = Regex("여기서\\s*하자|여기서\\s*해요|여기서\\s*해|여기서\\s*얘기|여기서\\s*대화|여기서\\s*보|여기서\\s*만|여기서\\s*계속|이곳에서|여기\\s*앱에서|톡에서\\s*하자")
     private val hereTalkReplies = listOf("네 여기서 해요", "좋아요 여기서요", "여기가 편하죠", "네 편하게 해요", "계속 얘기해요", "네 그래요~", "여기서 대화해요", "좋아요 계속해요")
 
+    private val ssipRegex = Regex("씹")
+    private val ssipReplies = listOf("잘하시나요?", "저도 해드릴까요")
+
     private val hobbyAskRegex = Regex("취미|여가|관심사|쉴\\s*때\\s*뭐|쉬는\\s*날\\s*뭐|주말에\\s*뭐|심심할\\s*때|평소에\\s*뭐|뭐\\s*하고\\s*노|좋아하는\\s*거")
     private val hobbyAskReplies = listOf("영화 보고 쉬어요", "음악 듣고 있어요", "산책 자주 해요", "맛집 찾아다녀요", "카페 가는 거요", "집에서 넷플 봐요", "운동 조금씩 해요", "여행 좋아해요", "유튜브 많이 봐요", "드라이브 좋아해요")
 
@@ -128,6 +131,7 @@ object ReplyEngine {
         if (desireRegex.containsMatchIn(text)) return pick(room, desireReplies)
         if (touchRegex.containsMatchIn(text)) return pick(room, touchReplies)
         if (hereTalkRegex.containsMatchIn(text)) return pick(room, hereTalkReplies)
+        if (ssipRegex.containsMatchIn(text)) return pick(room, ssipReplies)
         if (hobbyAskRegex.containsMatchIn(text)) return pick(room, hobbyAskReplies)
         if (locRegex.containsMatchIn(text)) return pick(room, locReplies)
         if (regionAnswerRegex.containsMatchIn(text)) return pick(room, regionAnswerReplies)
