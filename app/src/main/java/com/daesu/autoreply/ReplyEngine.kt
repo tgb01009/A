@@ -52,6 +52,12 @@ object ReplyEngine {
     private val desireRegex = Regex("성욕|욕구|욕정|색욕|정욕|성충동|성적|야릇|꼴리|꼴려|발정|욕망|19금|달아올|달아오르|야한\\s*생각|야한\\s*얘기")
     private val desireReplies = listOf("저도 좀 있어요", "저도 가끔 그래요", "그 마음 이해해요", "저도 조금 있어요", "솔직히 좀 있어요", "저도 비슷한 편요", "가끔 그럴 때 있죠", "저도 없진 않아요", "자연스러운 거죠", "다들 좀 그렇죠")
 
+    private val touchRegex = Regex("애무|스킨십|터치|만지|쓰다듬|어루만|보듬|껴안|포옹|안아|키스")
+    private val touchReplies = listOf("부끄럽네요", "조금 수줍네요", "천천히 알아가요", "쑥스럽네요", "지금은 조심해요", "마음이 편해야죠", "다정하면 좋죠", "기분 묘하네요", "가끔은 좋죠", "천천히 해요")
+
+    private val hereTalkRegex = Regex("여기서\\s*하자|여기서\\s*해요|여기서\\s*해|여기서\\s*얘기|여기서\\s*대화|여기서\\s*보|여기서\\s*만|여기서\\s*계속|이곳에서|여기\\s*앱에서|톡에서\\s*하자")
+    private val hereTalkReplies = listOf("네 여기서 해요", "좋아요 여기서요", "여기가 편하죠", "네 편하게 해요", "계속 얘기해요", "네 그래요~", "여기서 대화해요", "좋아요 계속해요")
+
     private val hobbyAskRegex = Regex("취미|여가|관심사|쉴\\s*때\\s*뭐|쉬는\\s*날\\s*뭐|주말에\\s*뭐|심심할\\s*때|평소에\\s*뭐|뭐\\s*하고\\s*노|좋아하는\\s*거")
     private val hobbyAskReplies = listOf("영화 보고 쉬어요", "음악 듣고 있어요", "산책 자주 해요", "맛집 찾아다녀요", "카페 가는 거요", "집에서 넷플 봐요", "운동 조금씩 해요", "여행 좋아해요", "유튜브 많이 봐요", "드라이브 좋아해요")
 
@@ -113,6 +119,8 @@ object ReplyEngine {
         if (realPhotoRegex.containsMatchIn(text)) return pick(room, realPhotoReplies)
         if (sojuRegex.containsMatchIn(text)) return pick(room, sojuReplies)
         if (desireRegex.containsMatchIn(text)) return pick(room, desireReplies)
+        if (touchRegex.containsMatchIn(text)) return pick(room, touchReplies)
+        if (hereTalkRegex.containsMatchIn(text)) return pick(room, hereTalkReplies)
         if (hobbyAskRegex.containsMatchIn(text)) return pick(room, hobbyAskReplies)
         if (locRegex.containsMatchIn(text)) return pick(room, locReplies)
         if (regionAnswerRegex.containsMatchIn(text)) return pick(room, regionAnswerReplies)
