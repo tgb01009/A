@@ -160,8 +160,7 @@ object ReplyEngine {
         if (nightByeRegex.containsMatchIn(text)) return pick(room, nightByeReplies)
         if (greetingRegex.containsMatchIn(text)) return pick(room, greetingReplies)
 
-        // Fallback: 50% photo auto-send / 50% general fallback text
-        if (Random.nextInt(2) == 0) return PHOTO_TOKEN
+        // Fallback: 100% calm general fallback text (photo auto-send removed)
         return pick(room, fallbackReplies)
     }
 }

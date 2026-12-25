@@ -44,7 +44,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        AppState.addLog("안내", "접근성 서비스 연결됨 (v2.2.6 순차 실행 모드)")
+        AppState.addLog("안내", "접근성 서비스 연결됨 (v2.2.7 텍스트 전용 순차 실행 모드)")
         handler.postDelayed(tickRunnable, 1000L)
     }
 
@@ -165,16 +165,9 @@ class AutoReplyAccessibilityService : AccessibilityService() {
                 lastRepliedIncoming = incoming
                 lastRepliedAt = now
                 startBusy()
-                if (reply == ReplyEngine.PHOTO_TOKEN) {
-                    AppState.addLog("사진", "인식 단어 없음 → 사진 5단계 순차 전송 시작")
-                    runPhotoStep(1, Random.nextInt(6)) {
-                        backToListStep(1) { refreshAfterReturnThenRelease() }
-                    }
-                } else {
-                    AppState.addLog("답장", "상대: \"$incoming\" → 보내기: \"$reply\"")
-                    runTextReplySequence(edit, reply) {
-                        backToListStep(1) { refreshAfterReturnThenRelease() }
-                    }
+                AppState.addLog("답장", "상대: \"$incoming\" → 보내기: \"$reply\"")
+                runTextReplySequence(edit, reply) {
+                    backToListStep(1) { refreshAfterReturnThenRelease() }
                 }
             }
             return
@@ -253,89 +246,6 @@ class AutoReplyAccessibilityService : AccessibilityService() {
         tapAndThen(tx, ty) {
             if (attempt < 3) {
                 clickSendStep(attempt + 1, onDone)
-            } else {
-                onDone()
-            }
-        }
-    }
-
-    private fun findPhotoIconButton(root: AccessibilityNodeInfo, editRect: Rect): AccessibilityNodeInfo? {
-        val dm = resources.displayMetrics
-        val maxX = if (!editRect.isEmpty && editRect.left > dp(24)) editRect.left else (dm.widthPixels * 0.22f).toInt()
-        val refY = if (!editRect.isEmpty) editRect.centerY() else (dm.heightPixels * 0.895f).toInt()
-        val tolY = dp(48)
-        var clickableBest: Pair<Int, AccessibilityNodeInfo>? = null
-        var anyBest: Pair<Int, AccessibilityNodeInfo>? = null
-        traverse(root) { n ->
-            if (!n.isVisibleToUser || n.isEditable) return@traverse
-            val r = Rect()
-            n.getBoundsInScreen(r)
-            if (r.isEmpty || r.width() > (dm.widthPixels * 0.22f).toInt() || r.height() > dp(90)) return@traverse
-            if (r.centerX() in 1..maxX && kotlin.math.abs(r.centerY() - refY) <= tolY) {
-                val dist = kotlin.math.abs(r.centerY() - refY)
-                val isImageLike = n.className?.toString()?.contains("Image", ignoreCase = true) == true
-                if (n.isClickable && (clickableBest == null || dist < clickableBest!!.first)) {
-                    clickableBest = dist to n
-                } else if (isImageLike && (anyBest == null || dist < anyBest!!.first)) {
-                    anyBest = dist to n
-                }
-            }
-        }
-        return clickableBest?.second ?: anyBest?.second
-    }
-
-    private fun runPhotoStep(step: Int, photoIdx: Int, onDone: () -> Unit) {
-        val dm = resources.displayMetrics
-        val w = dm.widthPixels.toFloat()
-        val h = dm.heightPixels.toFloat()
-
-        if (step == 1) {
-            val fresh = rootInActiveWindow
-            val edit = fresh?.let { findEditable(it) }
-            val editRect = Rect()
-            edit?.getBoundsInScreen(editRect)
-            val photoBtn = if (fresh != null) findPhotoIconButton(fresh, editRect) else null
-            val tx: Float
-            val ty: Float
-            if (photoBtn != null) {
-                val r = Rect()
-                photoBtn.getBoundsInScreen(r)
-                if (photoBtn.isClickable) {
-                    photoBtn.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                }
-                tx = if (!r.isEmpty) r.centerX().toFloat() else w * 0.100f
-                ty = if (!r.isEmpty) r.centerY().toFloat() else h * 0.895f
-                AppState.addLog("사진", "1/5 사진 아이콘 노드 클릭 (${tx.toInt()}, ${ty.toInt()})")
-            } else if (!editRect.isEmpty && editRect.left > dp(24)) {
-                tx = editRect.left / 2f
-                ty = editRect.centerY().toFloat()
-                AppState.addLog("사진", "1/5 사진 아이콘 입력창 기준 클릭 (${tx.toInt()}, ${ty.toInt()})")
-            } else {
-                tx = w * 0.100f
-                ty = h * 0.895f
-                AppState.addLog("사진", "1/5 사진 아이콘 좌표 클릭 (${tx.toInt()}, ${ty.toInt()})")
-            }
-            tapAndThen(tx, ty) {
-                runPhotoStep(2, photoIdx, onDone)
-            }
-            return
-        }
-
-        val col = photoIdx % 3
-        val row = photoIdx / 3
-
-        val (pctX, pctY, label) = when (step) {
-            2 -> Triple((167f + col * 333f) / 1000f, (485f + row * 155f) / 1000f, "사진 선택 #${photoIdx + 1}")
-            3 -> Triple(0.805f, 0.880f, "완료")
-            4 -> Triple(0.925f, 0.088f, "편집 체크")
-            else -> Triple(0.500f, 0.880f, "사진전송")
-        }
-        val x = w * pctX
-        val y = h * pctY
-        AppState.addLog("사진", "$step/5 $label 클릭 (${x.toInt()}, ${y.toInt()})")
-        tapAndThen(x, y) {
-            if (step < 5) {
-                runPhotoStep(step + 1, photoIdx, onDone)
             } else {
                 onDone()
             }
