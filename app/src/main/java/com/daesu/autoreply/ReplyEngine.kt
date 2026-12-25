@@ -81,6 +81,39 @@ object ReplyEngine {
     private val profileCheckRegex = Regex("프로필\\s*보|프로필\\s*봤|프로필\\s*확인|프사\\s*보|프사\\s*봤|소개\\s*글\\s*보|소개글\\s*보|내\\s*프로필")
     private val profileCheckReplies = listOf("네 봤어요", "네 봤습니다", "방금 봤어요", "네 확인했어요", "아까 봤어요", "네 다 봤어요", "봤어요 괜찮네요", "네 잘 봤어요")
 
+    private val dailyGroups: List<Pair<Regex, List<String>>> = listOf(
+        Regex("심심") to listOf("저도 좀 그래요", "지금 뭐 하세요?", "시간 안 가네요", "편히 쉬세요", "수다 떠시면 돼요"),
+        Regex("고민|걱정") to listOf("잘 풀릴 거예요", "무슨 일 있어요?", "너무 애쓰지 마요", "천천히 생각해요", "마음 쓰이시겠네요"),
+        Regex("스트레스") to listOf("힘드시겠어요", "푹 쉬셔야죠", "잠깐 바람 쐬요", "마음 푸세요", "요즘 바쁘시죠"),
+        Regex("병원|아프|아파|몸살") to listOf("괜찮으세요?", "푹 쉬셔야겠어요", "잘 챙겨 드세요", "무리는 하지 마요", "빨리 나으시길요"),
+        Regex("약\\s*먹|두통|감기약") to listOf("잘 챙기세요", "따뜻하게 계세요", "좀 어떠세요?", "물 많이 드세요", "일찍 쉬세요"),
+        Regex("쇼핑|사고\\s*싶") to listOf("뭐 보셨어요?", "고르는 중이에요?", "잘 사셨네요", "기분 전환 되죠", "필요한 거 사세요"),
+        Regex("택배|배송") to listOf("기다려지네요", "뭐 시키셨어요?", "곧 오겠네요", "잘 도착했나요?", "언박싱 좋죠"),
+        Regex("청소|빨래|설거지") to listOf("부지런하시네요", "은근 힘들죠", "끝나면 개운하죠", "고생 많으셨어요", "천천히 하세요"),
+        Regex("이사|방\\s*구") to listOf("준비 많으시죠", "어느 쪽 보세요?", "잘 구하시길요", "정리 힘들겠네요", "좋은 곳 찾으세요"),
+        Regex("교통|막히|지하철|버스") to listOf("이동 힘드시죠", "조심해서 가세요", "많이 막히나요?", "얼마나 걸려요?", "여유 있게 가세요"),
+        Regex("운전|주차|차\\s*밀") to listOf("안전운전 하세요", "피곤하시겠어요", "길 많이 막히죠", "조심히 다녀오세요", "천천히 가세요"),
+        Regex("잠이\\s*안|불면|뒤척") to listOf("피곤하시겠어요", "편하게 누워요", "생각 많으세요?", "조용히 쉬어보세요", "곧 주무실 거예요"),
+        Regex("꿈\\s*꿨|악몽") to listOf("무슨 꿈이에요?", "피곤하셨나 봐요", "괜찮으세요?", "푹 쉬어야겠어요", "신경 쓰지 마세요"),
+        Regex("거짓말|구라|진심") to listOf("솔직한 게 좋죠", "진짜예요", "믿어 주세요", "사실 그대로예요", "편하게 얘기해요"),
+        Regex("비밀|몰래") to listOf("그럴 수도 있죠", "말하기 어렵나요?", "괜찮아요", "이해해요", "천천히 말해요"),
+        Regex("감사|고마|땡큐") to listOf("별말씀을요", "아니에요", "천만에요", "제가 더 감사해요", "괜찮아요"),
+        Regex("미안|죄송") to listOf("괜찮아요", "신경 쓰지 마세요", "아무 일 아니에요", "다 괜찮습니다", "마음 쓰지 마요"),
+        Regex("축하|생일|기념일") to listOf("축하드려요", "좋은 하루 되세요", "기분 좋으시겠네요", "잘 보내세요", "뜻깊은 날이네요"),
+        Regex("시험|공부|자격증") to listOf("고생 많으세요", "잘 보실 거예요", "열심히 하시네요", "화이팅입니다", "쉬엄쉬엄 하세요"),
+        Regex("면접|이직|알바") to listOf("잘 되실 거예요", "긴장되시겠어요", "준비 잘 하셨죠", "응원할게요", "좋은 결과 있길요"),
+        Regex("월급|돈|지출|물가") to listOf("요즘 다 비싸죠", "열심히 모아야죠", "아껴 써야겠어요", "힘내세요", "관리 잘하시네요"),
+        Regex("주식|코인|투자") to listOf("요즘 어렵죠", "조심해서 하세요", "장기적으로 봐요", "꾸준히 하시네요", "잘 되시길요"),
+        Regex("뉴스|사건|요즘\\s*세상") to listOf("그렇더라고요", "요즘 별일 많죠", "저도 봤어요", "신경 쓰이네요", "조심해야겠어요"),
+        Regex("드라마|예능|방송") to listOf("뭐 보세요?", "재밌나 보네요", "요즘 볼 거 많죠", "저도 궁금하네요", "추천해 주세요"),
+        Regex("유튜브|영상|쇼츠") to listOf("시간 잘 가죠", "뭐 즐겨 보세요?", "저도 자주 봐요", "재밌는 거 많죠", "잠깐 보기 좋죠"),
+        Regex("고양이|강아지|멍멍|야옹") to listOf("귀엽겠네요", "키우고 계세요?", "같이 있으면 좋죠", "몇 살이에요?", "손 많이 가죠"),
+        Regex("미용실|머리|파마|염색") to listOf("잘 어울리겠어요", "기분 전환 되죠", "어떻게 하셨어요?", "깔끔해지셨네요", "마음에 드세요?"),
+        Regex("네일|화장|스킨케어") to listOf("관리 잘하시네요", "기분 좋으시겠어요", "어울릴 것 같아요", "꾸준하시네요", "보기 좋네요"),
+        Regex("비번|배터리|폰\\s*꺼|충전") to listOf("충전 먼저 하세요", "금방 닳더라고요", "얼마나 남았어요?", "천천히 답하세요", "여유 있게 하세요"),
+        Regex("심야|새벽|밤늦") to listOf("늦은 시간이네요", "아직 안 주무세요?", "조용한 시간이죠", "피곤하진 않으세요?", "무리하지 마세요")
+    )
+
     private val hobbyAskRegex = Regex("취미|여가|관심사|쉴\\s*때\\s*뭐|쉬는\\s*날\\s*뭐|주말에\\s*뭐|심심할\\s*때|평소에\\s*뭐|뭐\\s*하고\\s*노|좋아하는\\s*거")
     private val hobbyAskReplies = listOf("영화 보고 쉬어요", "음악 듣고 있어요", "산책 자주 해요", "맛집 찾아다녀요", "카페 가는 거요", "집에서 넷플 봐요", "운동 조금씩 해요", "여행 좋아해요", "유튜브 많이 봐요", "드라이브 좋아해요")
 
@@ -192,6 +225,9 @@ object ReplyEngine {
         if (complimentRegex.containsMatchIn(text)) return pick(room, complimentReplies)
         if (personalityRegex.containsMatchIn(text)) return pick(room, personalityReplies)
         if (nightByeRegex.containsMatchIn(text)) return pick(room, nightByeReplies)
+        for ((rx, replies) in dailyGroups) {
+            if (rx.containsMatchIn(text)) return pick(room, replies)
+        }
         if (greetingRegex.containsMatchIn(text)) return pick(room, greetingReplies)
 
         // Fallback: 100% calm general fallback text via shuffle bag (no repeats until all 30 are used)
