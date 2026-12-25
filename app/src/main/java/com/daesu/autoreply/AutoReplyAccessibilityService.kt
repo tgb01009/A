@@ -44,7 +44,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        AppState.addLog("안내", "접근성 서비스 연결됨 (v2.3.4 텍스트 전용 순차 실행 모드)")
+        AppState.addLog("안내", "접근성 서비스 연결됨 (v2.3.5 텍스트 전용 순차 실행 모드)")
         handler.postDelayed(tickRunnable, 1000L)
     }
 

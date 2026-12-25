@@ -172,13 +172,27 @@ object ReplyEngine {
     private val likesRegex = Regex("좋아해요|좋아해|좋아요|호감\\s*있|호감\\s*가|반했|마음에\\s*들|맘에\\s*들|설레요|설렌다|끌려요|매력\\s*있|예쁘세요|예뻐요|이뻐요|귀여워요|호감이")
     private val likesReplies = listOf("오 감사해요", "기분 좋네요", "어디가 좋아요?", "쑥스럽네요", "저도 좋아요", "말씀 예쁘시네요", "설레는데요?", "감사합니다")
 
+    private val clarifyRegex = Regex("머가|뭐가|머예요|뭐예요|머야|뭐야|무슨\\s*말|무슨\\s*뜻|왜요|어떤\\s*거|어느\\s*거|^(네|응|어|예|뭐|머)\\?+$|^\\?+$")
+    private val clarifyReplies = listOf(
+        "별거 아니에요", "아 그냥 해본 말요", "아무것도 아니에요", "제가 말 실수했어요", "그냥 인사였어요",
+        "다른 얘기 해요", "지금 뭐 하세요?", "오늘 뭐 하셨어요?", "식사는 하셨나요?", "기분 어떠세요?",
+        "편하게 얘기해요", "신경 쓰지 마세요"
+    )
+
+    private val shortAckRegex = Regex("^(네+|넵|넹|네에|응+|어+|ㅇㅇ+|ㅇㅋ+|예+|그래|그래요|알았어|알았어요|알겠어|알겠어요|맞아|맞아요|오케이|ok|OK|ㅎ+|ㅋ+)[.!?~\\s]*$")
+    private val shortAckReplies = listOf(
+        "지금 뭐 하세요?", "식사는 하셨어요?", "오늘 어떠셨어요?", "어디 사세요?", "무슨 일 하세요?",
+        "요즘 바쁘세요?", "취미가 뭐예요?", "저녁 드셨어요?", "쉬는 날 뭐 해요?", "심심하시죠?",
+        "날씨 춥죠?", "주말 계획 있어요?", "커피 좋아하세요?", "잠은 잘 잤어요?", "편하게 얘기해요"
+    )
+
     private val fallbackReplies = listOf(
-        "그래요", "그렇군요", "알겠어요", "네 맞아요", "그러네요",
-        "그렇네요", "알았어요", "네 알겠어요", "그럴 수 있죠", "그런 편이에요",
-        "그런가 봐요", "이해해요", "네 그래요", "그런가요", "맞는 말이에요",
-        "그럴 만해요", "조금은 그래요", "비슷하네요", "다행이네요", "괜찮네요",
-        "나쁘지 않네요", "저도 그래요", "네 그렇네요", "듣고 보니 그래요", "그건 맞아요",
-        "무난하네요", "그럴 때도 있죠", "그냥 그래요", "맞아요", "네 들었어요"
+        "지금 뭐 하세요?", "오늘 어떠셨어요?", "식사는 하셨나요?", "편하게 얘기해요", "천천히 얘기해요",
+        "그렇군요", "아 그렇군요", "오 그렇군요", "알겠어요", "네 알겠어요",
+        "무슨 얘기 좋아요?", "요즘 바쁘신가요?", "오늘 뭐 하셨어요?", "저녁은 드셨어요?", "쉬는 날 뭐 해요?",
+        "취미가 뭐예요?", "어디 사시는 편요?", "무슨 일 하세요?", "기분은 어떠세요?", "주말 계획 있어요?",
+        "커피 좋아하세요?", "영화 좋아하세요?", "운동 자주 하세요?", "여행 좋아하세요?", "잠은 잘 주무세요?",
+        "언제 시간 되세요?", "날씨 어떤가요?", "대화 편하네요", "얘기 더 해주세요", "듣고 있어요"
     )
 
     private val lastByRoom = HashMap<String, String>()
@@ -250,6 +264,8 @@ object ReplyEngine {
         for ((rx, replies) in dailyGroups) {
             if (rx.containsMatchIn(text)) return pick(room, replies)
         }
+        if (clarifyRegex.containsMatchIn(text)) return pick(room, clarifyReplies)
+        if (shortAckRegex.containsMatchIn(text)) return pick(room, shortAckReplies)
         if (greetingRegex.containsMatchIn(text)) return pick(room, greetingReplies)
 
         // Fallback: 100% calm general fallback text via shuffle bag (no repeats until all 30 are used)
