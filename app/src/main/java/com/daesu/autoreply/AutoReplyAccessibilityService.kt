@@ -16,16 +16,17 @@ class AutoReplyAccessibilityService : AccessibilityService() {
     companion object {
         @Volatile
         var instance: AutoReplyAccessibilityService? = null
+        private const val STEP_DELAY_MS = 1000L
+        private const val IDLE_REFRESH_MS = 10_000L
+        private const val BUSY_SAFETY_MS = 35_000L
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    private var lastActionAt = 0L
-    private var lastRoomHandledAt = 0L
+    private var busy = false
+    private var busyStartedAt = 0L
     private var lastRefreshAt = 0L
-    private var pendingRefreshAfterBack = false
-    private var waitingReply = false
-    private var waitingReplyStartedAt = 0L
     private var lastRepliedIncoming = ""
+    private var lastRepliedAt = 0L
     private val repliedKeys = HashSet<String>()
 
     private val tickRunnable = object : Runnable {
@@ -33,24 +34,26 @@ class AutoReplyAccessibilityService : AccessibilityService() {
             try {
                 if (AppState.isRunning) tick()
             } catch (t: Throwable) {
+                busy = false
                 AppState.addLog("오류", "틱 오류: ${t.javaClass.simpleName} ${t.message}")
             }
-            handler.postDelayed(this, 3200L)
+            handler.postDelayed(this, 1000L)
         }
     }
 
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        AppState.addLog("안내", "접근성 서비스 연결됨 (14개 앱 동시 지원)")
-        handler.postDelayed(tickRunnable, 800L)
+        AppState.addLog("안내", "접근성 서비스 연결됨 (v2.2.0 순차 실행 모드)")
+        handler.postDelayed(tickRunnable, 1000L)
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Periodic loop handles everything cleanly and avoids event storms.
+        // Sequential loop handles actions strictly one after another.
     }
 
     override fun onInterrupt() {
+        busy = false
         AppState.addLog("안내", "접근성 서비스 일시 중단")
     }
 
@@ -60,46 +63,118 @@ class AutoReplyAccessibilityService : AccessibilityService() {
         instance = null
     }
 
+    private fun startBusy() {
+        busy = true
+        busyStartedAt = System.currentTimeMillis()
+    }
+
+    private fun finishBusy() {
+        handler.postDelayed({
+            busy = false
+        }, STEP_DELAY_MS)
+    }
+
+    private fun afterStep(block: () -> Unit) {
+        handler.postDelayed({
+            try {
+                if (AppState.isRunning) block() else busy = false
+            } catch (t: Throwable) {
+                busy = false
+                AppState.addLog("오류", "단계 오류: ${t.javaClass.simpleName} ${t.message}")
+            }
+        }, STEP_DELAY_MS)
+    }
+
+    private fun tapAndThen(x: Float, y: Float, onDone: () -> Unit) {
+        val path = Path().apply {
+            moveTo(x, y)
+            lineTo(x, y)
+        }
+        val g = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, 70L))
+            .build()
+        val dispatched = dispatchGesture(g, object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) {
+                afterStep(onDone)
+            }
+
+            override fun onCancelled(gestureDescription: GestureDescription?) {
+                afterStep(onDone)
+            }
+        }, handler)
+        if (!dispatched) {
+            afterStep(onDone)
+        }
+    }
+
+    private fun swipeAndThen(
+        x1: Float,
+        y1: Float,
+        x2: Float,
+        y2: Float,
+        durationMs: Long,
+        onDone: () -> Unit
+    ) {
+        val path = Path().apply {
+            moveTo(x1, y1)
+            lineTo(x2, y2)
+        }
+        val g = GestureDescription.Builder()
+            .addStroke(GestureDescription.StrokeDescription(path, 0L, durationMs))
+            .build()
+        val dispatched = dispatchGesture(g, object : GestureResultCallback() {
+            override fun onCompleted(gestureDescription: GestureDescription?) {
+                afterStep(onDone)
+            }
+
+            override fun onCancelled(gestureDescription: GestureDescription?) {
+                afterStep(onDone)
+            }
+        }, handler)
+        if (!dispatched) {
+            afterStep(onDone)
+        }
+    }
+
     private fun tick() {
         val now = System.currentTimeMillis()
-        // Safety release in case a previous back sequence got stuck for >22s
-        if (waitingReply && now - waitingReplyStartedAt > 22_000L) {
-            waitingReply = false
+        if (busy) {
+            if (now - busyStartedAt > BUSY_SAFETY_MS) {
+                busy = false
+                AppState.addLog("안내", "대기 타임아웃으로 상태 초기화")
+            }
+            return
         }
-        if (waitingReply || now - lastActionAt < 3800L) return
 
         val root = rootInActiveWindow ?: return
         val pkg = root.packageName?.toString()
         if (!TargetApps.isTarget(pkg)) return
 
-        // 1) If we are inside a chat room (EditText present), reply to the latest incoming message.
+        // 1) Inside a chat room (EditText present)
         val edit = findEditable(root)
         if (edit != null) {
-            if (now - lastRoomHandledAt < 5500L) return
             val incoming = findLatestIncomingText(root)
             if (!incoming.isNullOrBlank()) {
-                if (incoming == lastRepliedIncoming && now - lastRoomHandledAt < 30_000L) {
-                    // Already replied to this exact incoming message; just try going back again
-                    waitingReply = true
-                    waitingReplyStartedAt = now
-                    scheduleBackToList(500L)
+                if (incoming == lastRepliedIncoming && now - lastRepliedAt < 60_000L) {
+                    // Already replied to this exact message: just exit back to chat list cleanly
+                    startBusy()
+                    backToListStep(1) { refreshAfterReturnThenRelease() }
                     return
                 }
                 val reply = ReplyEngine.generate(pkg ?: "room", incoming)
-                lastRoomHandledAt = now
-                lastActionAt = now
                 lastRepliedIncoming = incoming
-                waitingReply = true
-                waitingReplyStartedAt = now
+                lastRepliedAt = now
+                startBusy()
                 if (reply == ReplyEngine.PHOTO_TOKEN) {
-                    AppState.addLog("사진", "인식 단어 없음 → 5단계 사진 자동 전송 실행")
-                    sendPhotoSequence()
-                    scheduleBackToList(13600L)
+                    AppState.addLog("사진", "인식 단어 없음 → 사진 5단계 순차 전송 시작")
+                    runPhotoStep(1, Random.nextInt(6)) {
+                        backToListStep(1) { refreshAfterReturnThenRelease() }
+                    }
                 } else {
                     AppState.addLog("답장", "상대: \"$incoming\" → 보내기: \"$reply\"")
-                    sendTextReply(root, edit, reply)
-                    // 3 send clicks finish at 4.05s, so start back-arrow clicks at 5.5s
-                    scheduleBackToList(5500L)
+                    runTextReplySequence(edit, reply) {
+                        backToListStep(1) { refreshAfterReturnThenRelease() }
+                    }
                 }
             }
             return
@@ -108,35 +183,159 @@ class AutoReplyAccessibilityService : AccessibilityService() {
         // Back on chat list: clear room lock memory for the next message
         lastRepliedIncoming = ""
 
-        // 2) We are on the chat list screen: find the right-side red unread badge circle and tap it directly!
+        // 2) Chat list: click right-side red unread badge
         val badge = findRightRedBadge(root)
         if (badge != null) {
             val r = Rect()
             badge.getBoundsInScreen(r)
             val txt = badge.text?.toString()?.trim() ?: badge.contentDescription?.toString()?.trim() ?: "배지"
             AppState.addLog("감지", "빨간 동그라미($txt) 클릭 (${r.centerX()}, ${r.centerY()})")
-            lastActionAt = now
-            tap(r.centerX().toFloat(), r.centerY().toFloat())
+            startBusy()
+            tapAndThen(r.centerX().toFloat(), r.centerY().toFloat()) {
+                busy = false
+            }
             return
         }
 
-        // 3) Fallback: look for "새 대화" row badge and tap its right side
+        // 3) Fallback: click right edge of "새 대화" row
         val newChatBadge = findNewChatRowRightEdge(root)
         if (newChatBadge != null) {
             val (x, y) = newChatBadge
             AppState.addLog("감지", "'새 대화' 행 오른쪽 클릭 (${x.toInt()}, ${y.toInt()})")
-            lastActionAt = now
-            tap(x, y)
+            startBusy()
+            tapAndThen(x, y) {
+                busy = false
+            }
             return
         }
 
-        // 4) Idle on chat list with no unread badge: pull-to-refresh every 10s
-        if (now - lastRefreshAt >= 10_000L) {
+        // 4) Idle on chat list: pull-to-refresh every 10s
+        if (now - lastRefreshAt >= IDLE_REFRESH_MS) {
             lastRefreshAt = now
-            lastActionAt = now
+            startBusy()
             AppState.addLog("새로고침", "대기 중 → 위에서 아래로 당겨서 새로고침")
-            pullToRefresh()
+            pullToRefreshAndThen {
+                busy = false
+            }
         }
+    }
+
+    private fun runTextReplySequence(edit: AccessibilityNodeInfo, reply: String, onDone: () -> Unit) {
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, reply)
+        }
+        edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+        afterStep {
+            clickSendStep(1, onDone)
+        }
+    }
+
+    private fun clickSendStep(attempt: Int, onDone: () -> Unit) {
+        val fresh = rootInActiveWindow
+        val sendBtn = fresh?.let { findSendButton(it) }
+        val dm = resources.displayMetrics
+        val tx: Float
+        val ty: Float
+        if (sendBtn != null) {
+            val r = Rect()
+            sendBtn.getBoundsInScreen(r)
+            if (sendBtn.isClickable) {
+                sendBtn.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+            }
+            tx = if (!r.isEmpty) r.centerX().toFloat() else dm.widthPixels * 0.87f
+            ty = if (!r.isEmpty) r.centerY().toFloat() else dm.heightPixels * 0.865f
+            AppState.addLog("전송", "전송 버튼 클릭 ($attempt/3) (${tx.toInt()}, ${ty.toInt()})")
+        } else {
+            tx = dm.widthPixels * 0.87f
+            ty = dm.heightPixels * 0.865f
+            AppState.addLog("전송", "전송 좌표 클릭 ($attempt/3) (${tx.toInt()}, ${ty.toInt()})")
+        }
+        tapAndThen(tx, ty) {
+            if (attempt < 3) {
+                clickSendStep(attempt + 1, onDone)
+            } else {
+                onDone()
+            }
+        }
+    }
+
+    private fun runPhotoStep(step: Int, photoIdx: Int, onDone: () -> Unit) {
+        val dm = resources.displayMetrics
+        val w = dm.widthPixels.toFloat()
+        val h = dm.heightPixels.toFloat()
+        val col = photoIdx % 3
+        val row = photoIdx / 3
+
+        val (pctX, pctY, label) = when (step) {
+            1 -> Triple(0.095f, 0.885f, "사진 아이콘")
+            2 -> Triple((167f + col * 333f) / 1000f, (485f + row * 155f) / 1000f, "사진 선택 #${photoIdx + 1}")
+            3 -> Triple(0.805f, 0.880f, "완료")
+            4 -> Triple(0.925f, 0.088f, "편집 체크")
+            else -> Triple(0.500f, 0.880f, "사진전송")
+        }
+        val x = w * pctX
+        val y = h * pctY
+        AppState.addLog("사진", "$step/5 $label 클릭 (${x.toInt()}, ${y.toInt()})")
+        tapAndThen(x, y) {
+            if (step < 5) {
+                runPhotoStep(step + 1, photoIdx, onDone)
+            } else {
+                onDone()
+            }
+        }
+    }
+
+    private fun backToListStep(attempt: Int, onDone: () -> Unit) {
+        val fresh = rootInActiveWindow
+        if (fresh != null && findEditable(fresh) == null) {
+            AppState.addLog("뒤로가기", "대화목록 복귀 확인")
+            lastRepliedIncoming = ""
+            onDone()
+            return
+        }
+        val dm = resources.displayMetrics
+        val bx = dm.widthPixels * 0.095f
+        val by = dm.heightPixels * 0.095f
+        AppState.addLog("뒤로가기", "왼쪽 상단 ← 클릭 ($attempt/3) (${bx.toInt()}, ${by.toInt()})")
+        tapAndThen(bx, by) {
+            if (attempt < 3) {
+                backToListStep(attempt + 1, onDone)
+            } else {
+                val after = rootInActiveWindow
+                if (after != null && findEditable(after) != null) {
+                    performGlobalAction(GLOBAL_ACTION_BACK)
+                    AppState.addLog("뒤로가기", "시스템 뒤로가기 보조 실행")
+                    afterStep {
+                        lastRepliedIncoming = ""
+                        onDone()
+                    }
+                } else {
+                    lastRepliedIncoming = ""
+                    onDone()
+                }
+            }
+        }
+    }
+
+    private fun refreshAfterReturnThenRelease() {
+        val fresh = rootInActiveWindow
+        if (fresh != null && findEditable(fresh) == null) {
+            lastRefreshAt = System.currentTimeMillis()
+            AppState.addLog("새로고침", "목록 복귀 직후 → 당겨서 새로고침")
+            pullToRefreshAndThen {
+                busy = false
+            }
+        } else {
+            finishBusy()
+        }
+    }
+
+    private fun pullToRefreshAndThen(onDone: () -> Unit) {
+        val dm = resources.displayMetrics
+        val x = dm.widthPixels * 0.50f
+        val startY = dm.heightPixels * 0.30f
+        val endY = dm.heightPixels * 0.72f
+        swipeAndThen(x, startY, x, endY, 500L, onDone)
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -231,44 +430,11 @@ class AutoReplyAccessibilityService : AccessibilityService() {
             if (txt.isEmpty() || txt.length > 200 || isIncomingNoise(txt)) return@traverse
             val r = Rect()
             n.getBoundsInScreen(r)
-            // Only left-side incoming chat bubble area (excludes centered date banners and right-side own timestamps/+25P)
             if (r.centerY() in minY..maxY && r.left in 0..maxLeft && r.centerX() < dm.widthPixels * 0.58f) {
                 candidates.add(r.centerY() to txt)
             }
         }
         return candidates.maxByOrNull { it.first }?.second
-    }
-
-    private fun sendTextReply(root: AccessibilityNodeInfo, edit: AccessibilityNodeInfo, reply: String) {
-        val args = Bundle().apply {
-            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, reply)
-        }
-        edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
-
-        val delays = listOf(2450L, 3250L, 4050L)
-        delays.forEachIndexed { idx, delayMs ->
-            handler.postDelayed({
-                val fresh = rootInActiveWindow ?: root
-                val sendBtn = findSendButton(fresh)
-                if (sendBtn != null) {
-                    val r = Rect()
-                    sendBtn.getBoundsInScreen(r)
-                    if (sendBtn.isClickable) {
-                        sendBtn.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                    }
-                    if (!r.isEmpty) {
-                        tap(r.centerX().toFloat(), r.centerY().toFloat())
-                    }
-                    AppState.addLog("전송", "전송 버튼 클릭 (${idx + 1}/3) (${r.centerX()}, ${r.centerY()})")
-                } else {
-                    val dm = resources.displayMetrics
-                    val fx = dm.widthPixels * 0.87f
-                    val fy = dm.heightPixels * 0.865f
-                    tap(fx, fy)
-                    AppState.addLog("전송", "전송 좌표 클릭 (${idx + 1}/3) (${fx.toInt()}, ${fy.toInt()})")
-                }
-            }, delayMs)
-        }
     }
 
     private fun findSendButton(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
@@ -291,109 +457,6 @@ class AutoReplyAccessibilityService : AccessibilityService() {
             }
         }
         return clickableFound ?: anyFound
-    }
-
-    private fun sendPhotoSequence() {
-        val dm = resources.displayMetrics
-        val w = dm.widthPixels.toFloat()
-        val h = dm.heightPixels.toFloat()
-        val idx = Random.nextInt(6)
-        val col = idx % 3
-        val row = idx / 3
-
-        val builder = GestureDescription.Builder()
-        fun addTap(pctX: Float, pctY: Float, startMs: Long) {
-            val x = w * pctX
-            val y = h * pctY
-            val path = Path().apply {
-                moveTo(x, y)
-                lineTo(x, y)
-            }
-            builder.addStroke(GestureDescription.StrokeDescription(path, startMs, 80L))
-        }
-
-        addTap(0.095f, 0.885f, 0L)                                           // 1) bottom-left photo icon
-        addTap((167f + col * 333f) / 1000f, (485f + row * 155f) / 1000f, 3100L) // 2) random 1 of top 6 photos (+1s)
-        addTap(0.805f, 0.880f, 5900L)                                        // 3) 완료 (+1s)
-        addTap(0.925f, 0.088f, 9000L)                                        // 4) top-right ✓ (+1s)
-        addTap(0.500f, 0.880f, 12200L)                                       // 5) red 사진전송 (+1s)
-        dispatchGesture(builder.build(), null, null)
-    }
-
-    private fun triggerRefreshAfterReturn() {
-        waitingReply = false
-        if (!pendingRefreshAfterBack) return
-        pendingRefreshAfterBack = false
-        handler.postDelayed({
-            val fresh = rootInActiveWindow
-            if (fresh != null && findEditable(fresh) == null) {
-                val now = System.currentTimeMillis()
-                lastRefreshAt = now
-                lastActionAt = now
-                AppState.addLog("새로고침", "목록 복귀 직후 → 당겨서 새로고침")
-                pullToRefresh()
-            }
-        }, 1200L)
-    }
-
-    private fun scheduleBackToList(startDelayMs: Long) {
-        pendingRefreshAfterBack = true
-        val offsets = listOf(0L, 1000L, 2000L)
-        offsets.forEachIndexed { idx, offset ->
-            handler.postDelayed({
-                val fresh = rootInActiveWindow
-                // Stop if we already left the chat room (prevents exiting the app)
-                if (fresh != null && findEditable(fresh) == null) {
-                    AppState.addLog("뒤로가기", "대화목록 복귀 확인 (${idx + 1}/3 생략)")
-                    lastRepliedIncoming = ""
-                    triggerRefreshAfterReturn()
-                    return@postDelayed
-                }
-                val dm = resources.displayMetrics
-                val bx = dm.widthPixels * 0.095f
-                val by = dm.heightPixels * 0.095f
-                tap(bx, by)
-                AppState.addLog("뒤로가기", "왼쪽 상단 뒤로가기 클릭 (${idx + 1}/3) (${bx.toInt()}, ${by.toInt()})")
-                if (idx == offsets.lastIndex) {
-                    handler.postDelayed({
-                        val after = rootInActiveWindow
-                        if (after != null && findEditable(after) != null) {
-                            performGlobalAction(GLOBAL_ACTION_BACK)
-                            AppState.addLog("뒤로가기", "시스템 뒤로가기 보조 실행")
-                        } else {
-                            lastRepliedIncoming = ""
-                        }
-                        triggerRefreshAfterReturn()
-                    }, 600L)
-                }
-            }, startDelayMs + offset)
-        }
-    }
-
-    private fun pullToRefresh() {
-        val dm = resources.displayMetrics
-        val x = dm.widthPixels * 0.50f
-        val startY = dm.heightPixels * 0.30f
-        val endY = dm.heightPixels * 0.72f
-        val path = Path().apply {
-            moveTo(x, startY)
-            lineTo(x, endY)
-        }
-        val g = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 500L))
-            .build()
-        dispatchGesture(g, null, null)
-    }
-
-    private fun tap(x: Float, y: Float) {
-        val path = Path().apply {
-            moveTo(x, y)
-            lineTo(x, y)
-        }
-        val g = GestureDescription.Builder()
-            .addStroke(GestureDescription.StrokeDescription(path, 0L, 60L))
-            .build()
-        dispatchGesture(g, null, null)
     }
 
     private fun traverse(node: AccessibilityNodeInfo?, fn: (AccessibilityNodeInfo) -> Unit) {
