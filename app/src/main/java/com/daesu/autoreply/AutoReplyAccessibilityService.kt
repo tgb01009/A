@@ -81,7 +81,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
                     AppState.addLog("답장", "상대: \"$incoming\" → 보내기: \"$reply\"")
                     sendTextReply(root, edit, reply)
                 }
-                handler.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK) }, 13600L)
+                scheduleBackToList(13600L)
             }
             return
         }
@@ -296,6 +296,34 @@ class AutoReplyAccessibilityService : AccessibilityService() {
         addTap(0.925f, 0.088f, 9000L)                                        // 4) top-right ✓ (+1s)
         addTap(0.500f, 0.880f, 12200L)                                       // 5) red 사진전송 (+1s)
         dispatchGesture(builder.build(), null, null)
+    }
+
+    private fun scheduleBackToList(startDelayMs: Long) {
+        val offsets = listOf(0L, 1000L, 2000L)
+        offsets.forEachIndexed { idx, offset ->
+            handler.postDelayed({
+                val fresh = rootInActiveWindow
+                // Stop if we already left the chat room (prevents exiting the app)
+                if (fresh != null && findEditable(fresh) == null) {
+                    AppState.addLog("뒤로가기", "대화목록 복귀 확인 (${idx + 1}/3 생략)")
+                    return@postDelayed
+                }
+                val dm = resources.displayMetrics
+                val bx = dm.widthPixels * 0.095f
+                val by = dm.heightPixels * 0.095f
+                tap(bx, by)
+                AppState.addLog("뒤로가기", "왼쪽 상단 뒤로가기 클릭 (${idx + 1}/3) (${bx.toInt()}, ${by.toInt()})")
+                if (idx == offsets.lastIndex) {
+                    handler.postDelayed({
+                        val after = rootInActiveWindow
+                        if (after != null && findEditable(after) != null) {
+                            performGlobalAction(GLOBAL_ACTION_BACK)
+                            AppState.addLog("뒤로가기", "시스템 뒤로가기 보조 실행")
+                        }
+                    }, 600L)
+                }
+            }, startDelayMs + offset)
+        }
     }
 
     private fun pullToRefresh() {
