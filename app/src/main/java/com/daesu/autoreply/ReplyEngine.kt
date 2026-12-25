@@ -43,6 +43,14 @@ object ReplyEngine {
     private val nightByeRegex = Regex("잘\\s*자|잘자요|굿밤|굿나잇|꿈꿔|자러\\s*가|먼저\\s*잘|졸려서|내일\\s*얘기|내일\\s*봐|다음에\\s*얘기")
     private val nightByeReplies = listOf("잘 자요~", "좋은 꿈 꾸세요", "내일 또 얘기해요", "푹 주무세요", "오늘 고생했어요", "굿밤 되세요")
 
+    private val realMeetRegex = Regex("실제로|실제|실물|직접\\s*보|직접\\s*만|현실|오프라인|만나서\\s*직접|눈앞|몸으로|실전")
+    private val realMeetReplies = listOf(
+        "네 실제로 좋죠", "실제로?", "어디서 실제로?", "모텔에서?", "차에서?",
+        "실제로 보고 싶죠", "실제로 어때요?", "호텔이 좋아요?", "카페에서 먼저요?", "조용한 데 좋아요",
+        "직접 만나면 좋죠", "어디가 편하세요?", "언제 시간 돼요?", "가까우시면 좋죠", "실제가 더 낫죠",
+        "분위기 좋은 데요", "차 안이 편해요?", "모텔이 편하세요?", "저도 궁금하네요", "어디쯤이세요?"
+    )
+
     private val realPhotoRegex = Regex("당신\\s*사진|본인\\s*사진|진짜\\s*사진|실제\\s*사진|도용|실물\\s*맞|본인\\s*맞|프사\\s*본인|사진\\s*본인|님\\s*사진|얼굴\\s*맞|가짜\\s*사진|포토샵|보정\\s*심")
     private val realPhotoReplies = listOf("네 저 맞아요", "제 사진 맞아요", "도용 아니에요", "본인 맞아요", "왜 의심하세요?", "제 얼굴 맞아요", "직접 찍은 거예요", "진짜 제 사진요")
 
@@ -252,6 +260,7 @@ object ReplyEngine {
     fun generate(room: String, incoming: String): String {
         val text = incoming.trim()
         if (realPhotoRegex.containsMatchIn(text)) return pick(room, realPhotoReplies)
+        if (realMeetRegex.containsMatchIn(text)) return pick(room, realMeetReplies)
         if (sojuRegex.containsMatchIn(text)) return pick(room, sojuReplies)
         if (desireRegex.containsMatchIn(text)) return pick(room, desireReplies)
         if (touchRegex.containsMatchIn(text)) return pick(room, touchReplies)
