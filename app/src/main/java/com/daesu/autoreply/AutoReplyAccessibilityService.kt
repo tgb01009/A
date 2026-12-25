@@ -44,7 +44,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        AppState.addLog("안내", "접근성 서비스 연결됨 (v2.2.0 순차 실행 모드)")
+        AppState.addLog("안내", "접근성 서비스 연결됨 (v2.2.1 순차 실행 모드)")
         handler.postDelayed(tickRunnable, 1000L)
     }
 
@@ -153,7 +153,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
         // 1) Inside a chat room (EditText present)
         val edit = findEditable(root)
         if (edit != null) {
-            val incoming = findLatestIncomingText(root)
+            val incoming = findLatestIncomingText(root, edit)
             if (!incoming.isNullOrBlank()) {
                 if (incoming == lastRepliedIncoming && now - lastRepliedAt < 60_000L) {
                     // Already replied to this exact message: just exit back to chat list cleanly
@@ -418,23 +418,32 @@ class AutoReplyAccessibilityService : AccessibilityService() {
         return false
     }
 
-    private fun findLatestIncomingText(root: AccessibilityNodeInfo): String? {
+    private fun findLatestIncomingText(root: AccessibilityNodeInfo, edit: AccessibilityNodeInfo): String? {
         val dm = resources.displayMetrics
         val minY = dp(85)
-        val maxY = (dm.heightPixels * 0.82f).toInt()
-        val maxLeft = (dm.widthPixels * 0.30f).toInt()
-        val candidates = mutableListOf<Pair<Int, String>>()
+        val editRect = Rect()
+        edit.getBoundsInScreen(editRect)
+        // 입력창 바로 위까지를 전부 포함해서 가장 아래 최신 말풍선이 잘리지 않게 함
+        val maxY = if (editRect.top > dp(200)) editRect.top - dp(4) else (dm.heightPixels * 0.90f).toInt()
+        val maxLeft = (dm.widthPixels * 0.35f).toInt()
+        val maxRight = (dm.widthPixels * 0.88f).toInt()
+        // (bottom, centerY, text)
+        val candidates = mutableListOf<Triple<Int, Int, String>>()
         traverse(root) { n ->
             if (!n.isVisibleToUser || n.isEditable) return@traverse
             val txt = n.text?.toString()?.trim().orEmpty()
-            if (txt.isEmpty() || txt.length > 200 || isIncomingNoise(txt)) return@traverse
+            if (txt.isEmpty() || txt.length > 300 || isIncomingNoise(txt)) return@traverse
             val r = Rect()
             n.getBoundsInScreen(r)
-            if (r.centerY() in minY..maxY && r.left in 0..maxLeft && r.centerX() < dm.widthPixels * 0.58f) {
-                candidates.add(r.centerY() to txt)
+            if (r.bottom in (minY + 1)..maxY &&
+                r.top >= minY - dp(40) &&
+                r.left in 0..maxLeft &&
+                r.right <= maxRight
+            ) {
+                candidates.add(Triple(r.bottom, r.centerY(), txt))
             }
         }
-        return candidates.maxByOrNull { it.first }?.second
+        return candidates.maxWithOrNull(compareBy<Triple<Int, Int, String>> { it.first }.thenBy { it.second })?.third
     }
 
     private fun findSendButton(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
