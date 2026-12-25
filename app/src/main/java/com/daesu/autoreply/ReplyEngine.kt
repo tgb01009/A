@@ -81,6 +81,16 @@ object ReplyEngine {
     private val profileCheckRegex = Regex("프로필\\s*보|프로필\\s*봤|프로필\\s*확인|프사\\s*보|프사\\s*봤|소개\\s*글\\s*보|소개글\\s*보|내\\s*프로필")
     private val profileCheckReplies = listOf("네 봤어요", "네 봤습니다", "방금 봤어요", "네 확인했어요", "아까 봤어요", "네 다 봤어요", "봤어요 괜찮네요", "네 잘 봤어요")
 
+    private val bodyRegex = Regex("가슴|엉덩이|골반|허리|허벅지|다리|힙|몸매|몸매\\s*라인|허리\\s*라인|쇄골|어깨|목선")
+    private val bodyReplies = listOf(
+        "가슴이 자신있어", "저 엉덩이 이뻐요", "어디 보시나요?", "골반 라인 좋아요", "허리가 얇은 편요",
+        "다리 라인 괜찮죠", "허벅지 탄탄해요", "몸매 관리해요", "힙업 운동해요", "전체 비율 봐요",
+        "쇄골 라인 이뻐요", "목선 칭찬 많아요", "취향이 어떻게요?", "어느 부위 좋아요?", "다들 거기 봐요",
+        "저도 신경 써요", "비율 좋은 편요", "핏이 잘 살아요", "운동 덕분이에요", "부끄럽네요",
+        "어깨선 괜찮아요", "라인 자신 있어요", "볼륨 있는 편요", "여자 어디 보세요?", "성격도 같이 봐요",
+        "옷핏 좋은 편요", "꾸준히 가꿔요", "자기관리 중요하죠", "자연스러운 편요", "매력 포인트죠"
+    )
+
     private val pointRegex = Regex("포인트|포인|핀|(?<![A-Za-z])[pP](?![A-Za-z])|캐시|코인|크레딧|유료|과금|현질|결제|무료\\s*대화|공짜|다\\s*썼|다\\s*써|소진|바닥\\s*났|모자라|떨어졌|부족해|돈\\s*나가|돈\\s*들어|돈\\s*아까|아껴\\s*써|답장\\s*아껴|메세지\\s*비|메시지\\s*비|충전해야|충전이|알림\\s*포인트")
     private val pointReplies = listOf(
         "못 만나는 건가요?", "만나기 전 대화요", "기다려드릴까요", "아쉬운데 괜찮아요", "천천히 답하세요",
@@ -217,6 +227,7 @@ object ReplyEngine {
         if (positionRegex.containsMatchIn(text)) return pick(room, positionReplies)
         if (pervertRegex.containsMatchIn(text)) return pick(room, pervertReplies)
         if (profileCheckRegex.containsMatchIn(text)) return pick(room, profileCheckReplies)
+        if (bodyRegex.containsMatchIn(text)) return pick(room, bodyReplies)
         if (pointRegex.containsMatchIn(text)) return pick(room, pointReplies)
         if (hobbyAskRegex.containsMatchIn(text)) return pick(room, hobbyAskReplies)
         if (locRegex.containsMatchIn(text)) return pick(room, locReplies)
