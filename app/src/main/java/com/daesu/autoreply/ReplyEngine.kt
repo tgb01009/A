@@ -180,7 +180,13 @@ object ReplyEngine {
     private val likesRegex = Regex("좋아해요|좋아해|좋아요|호감\\s*있|호감\\s*가|반했|마음에\\s*들|맘에\\s*들|설레요|설렌다|끌려요|매력\\s*있|예쁘세요|예뻐요|이뻐요|귀여워요|호감이")
     private val likesReplies = listOf("오 감사해요", "기분 좋네요", "어디가 좋아요?", "쑥스럽네요", "저도 좋아요", "말씀 예쁘시네요", "설레는데요?", "감사합니다")
 
-    private val clarifyRegex = Regex("머가|뭐가|머예요|뭐예요|머야|뭐야|무슨\\s*말|무슨\\s*뜻|무슨\\s*소리|무슨\\s*얘기|뭔\\s*소리|뭔\\s*말|이해\\s*안|이해가\\s*안|모르겠|왜요|어떤\\s*거|어느\\s*거|^(네|응|어|예|뭐|머)\\?+$|^\\?+$")
+    private val reasonRegex = Regex("이유가|이유\\s*뭐|이유는|왜\\s*그래|왜\\s*그러|왜요|어째서|무슨\\s*이유|어떤\\s*이유|웬일로|왜\\s*그렇게")
+    private val reasonReplies = listOf(
+        "그냥요", "아..", "별 이유 없어요", "그냥 생각나서요", "그냥 그래요",
+        "이유는 딱히요", "음 그냥요", "그냥 해봤어요", "특별한 건 없어요", "아 그냥요"
+    )
+
+    private val clarifyRegex = Regex("머가|뭐가|머예요|뭐예요|머야|뭐야|무슨\\s*말|무슨\\s*뜻|무슨\\s*소리|무슨\\s*얘기|뭔\\s*소리|뭔\\s*말|이해\\s*안|이해가\\s*안|모르겠|어떤\\s*거|어느\\s*거|^(네|응|어|예|뭐|머)\\?+$|^\\?+$")
     private val clarifyReplies = listOf(
         "미안해요", "아?", "음", "궁금한 거 없어요?", "ㅎㅎ",
         "ㅋㅋ", "아 미안해요", "죄송해요", "어?", "흠",
@@ -280,6 +286,7 @@ object ReplyEngine {
         for ((rx, replies) in dailyGroups) {
             if (rx.containsMatchIn(text)) return pick(room, replies)
         }
+        if (reasonRegex.containsMatchIn(text)) return pick(room, reasonReplies)
         if (clarifyRegex.containsMatchIn(text)) return pick(room, clarifyReplies)
         if (shortAckRegex.containsMatchIn(text)) return pick(room, shortAckReplies)
         if (greetingRegex.containsMatchIn(text)) return pick(room, greetingReplies)
