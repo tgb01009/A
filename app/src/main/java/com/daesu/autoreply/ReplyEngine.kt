@@ -55,8 +55,11 @@ object ReplyEngine {
     private val hobbyAskRegex = Regex("취미|여가|관심사|쉴\\s*때\\s*뭐|쉬는\\s*날\\s*뭐|주말에\\s*뭐|심심할\\s*때|평소에\\s*뭐|뭐\\s*하고\\s*노|좋아하는\\s*거")
     private val hobbyAskReplies = listOf("영화 보고 쉬어요", "음악 듣고 있어요", "산책 자주 해요", "맛집 찾아다녀요", "카페 가는 거요", "집에서 넷플 봐요", "운동 조금씩 해요", "여행 좋아해요", "유튜브 많이 봐요", "드라이브 좋아해요")
 
-    private val locRegex = Regex("어디신가요|어디세요|어디에?\\s*살|어디\\s*사|어느\\s*지역|거주지|사는\\s*곳|동네가?\\s*어디")
+    private val locRegex = Regex("어디신가요|어디세요|어디에?\\s*살|어디\\s*사|어느\\s*지역|거주지|사는\\s*곳|동네가?\\s*어디|어디에요|어디예요")
     private val locReplies = listOf("프로필 봐주세요", "프로필에 있어요", "프로필 확인해요", "프로필 보시면 돼요", "프로필 참고해요", "거기 적혀 있어요")
+
+    private val regionAnswerRegex = Regex("서울|경기|인천|부산|대구|대전|광주|울산|세종|강원|충북|충남|전북|전남|경북|경남|제주|영등포|강남|홍대|건대|신촌|마포|송파|강동|강서|관악|서초|종로|용산|성동|노원|은평|수원|성남|분당|용인|고양|일산|부천|안양|안산|천안|청주|전주|창원|포항|김해")
+    private val regionAnswerReplies = listOf("좋은 곳 사시네요", "전 프로필에 있어요", "동네 좋죠~", "가까우신 편이네요", "오 반갑습니다", "살기 좋죠 거기")
 
     private val meetRegex = Regex("데이트|만나자|만날래|만나요|볼래요|보실래요|한잔\\s*할|밥\\s*먹을|커피\\s*마실|언제\\s*시간|시간\\s*되시")
     private val meetReplies = listOf("왜 만나고 싶어요?", "왜 보고 싶어요?", "천천히 알아가요", "여기서 더 얘기해요", "조금 더 친해져요", "대화부터 해봐요")
@@ -112,6 +115,7 @@ object ReplyEngine {
         if (desireRegex.containsMatchIn(text)) return pick(room, desireReplies)
         if (hobbyAskRegex.containsMatchIn(text)) return pick(room, hobbyAskReplies)
         if (locRegex.containsMatchIn(text)) return pick(room, locReplies)
+        if (regionAnswerRegex.containsMatchIn(text)) return pick(room, regionAnswerReplies)
         if (meetRegex.containsMatchIn(text)) return pick(room, meetReplies)
         for ((rx, replies) in hobbyGroups) {
             if (rx.containsMatchIn(text)) return pick(room, replies)

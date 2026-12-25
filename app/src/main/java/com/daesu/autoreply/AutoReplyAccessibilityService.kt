@@ -177,19 +177,40 @@ class AutoReplyAccessibilityService : AccessibilityService() {
         return found
     }
 
+    private val noiseDateRegex = Regex("^\\d{4}년\\s*\\d{1,2}월\\s*\\d{1,2}일$|^\\d{4}[.-]\\d{1,2}[.-]\\d{1,2}$|^(오늘|어제|그제)$")
+    private val noiseTimeRegex = Regex("^\\d{1,2}:\\d{2}(\\s*(AM|PM|am|pm))?$|^(오전|오후)\\s*\\d{1,2}:\\d{2}$")
+    private val noisePointRegex = Regex("^[+-]?\\d+\\s*[Pp원]$")
+    private val noiseDigitRegex = Regex("^\\d+$")
+    private val noiseUiSet = setOf(
+        "메세지를 입력해주세요", "메시지를 입력해주세요", "메시지를 입력하세요",
+        "메세지를 입력하세요", "보내기", "전송", "사진전송", "완료", "취소", "비밀사진"
+    )
+
+    private fun isIncomingNoise(txt: String): Boolean {
+        val t = txt.trim()
+        if (t.isEmpty()) return true
+        if (t in noiseUiSet) return true
+        if (noiseDateRegex.matches(t)) return true
+        if (noiseTimeRegex.matches(t)) return true
+        if (noisePointRegex.matches(t)) return true
+        if (noiseDigitRegex.matches(t)) return true
+        return false
+    }
+
     private fun findLatestIncomingText(root: AccessibilityNodeInfo): String? {
         val dm = resources.displayMetrics
-        val minY = dp(80)
+        val minY = dp(85)
         val maxY = (dm.heightPixels * 0.82f).toInt()
+        val maxLeft = (dm.widthPixels * 0.30f).toInt()
         val candidates = mutableListOf<Pair<Int, String>>()
         traverse(root) { n ->
             if (!n.isVisibleToUser || n.isEditable) return@traverse
             val txt = n.text?.toString()?.trim().orEmpty()
-            if (txt.isEmpty() || txt.length > 200) return@traverse
+            if (txt.isEmpty() || txt.length > 200 || isIncomingNoise(txt)) return@traverse
             val r = Rect()
             n.getBoundsInScreen(r)
-            // Left/center incoming bubble area
-            if (r.centerY() in minY..maxY && r.left < dm.widthPixels * 0.65f) {
+            // Only left-side incoming chat bubble area (excludes centered date banners and right-side own timestamps/+25P)
+            if (r.centerY() in minY..maxY && r.left in 0..maxLeft && r.centerX() < dm.widthPixels * 0.58f) {
                 candidates.add(r.centerY() to txt)
             }
         }
