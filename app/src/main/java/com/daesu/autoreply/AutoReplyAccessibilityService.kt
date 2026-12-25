@@ -22,6 +22,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
     private var lastActionAt = 0L
     private var lastRoomHandledAt = 0L
     private var lastRefreshAt = 0L
+    private var pendingRefreshAfterBack = false
     private var waitingReply = false
     private val repliedKeys = HashSet<String>()
 
@@ -298,7 +299,23 @@ class AutoReplyAccessibilityService : AccessibilityService() {
         dispatchGesture(builder.build(), null, null)
     }
 
+    private fun triggerRefreshAfterReturn() {
+        if (!pendingRefreshAfterBack) return
+        pendingRefreshAfterBack = false
+        handler.postDelayed({
+            val fresh = rootInActiveWindow
+            if (fresh != null && findEditable(fresh) == null) {
+                val now = System.currentTimeMillis()
+                lastRefreshAt = now
+                lastActionAt = now
+                AppState.addLog("새로고침", "목록 복귀 직후 → 당겨서 새로고침")
+                pullToRefresh()
+            }
+        }, 1200L)
+    }
+
     private fun scheduleBackToList(startDelayMs: Long) {
+        pendingRefreshAfterBack = true
         val offsets = listOf(0L, 1000L, 2000L)
         offsets.forEachIndexed { idx, offset ->
             handler.postDelayed({
@@ -306,6 +323,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
                 // Stop if we already left the chat room (prevents exiting the app)
                 if (fresh != null && findEditable(fresh) == null) {
                     AppState.addLog("뒤로가기", "대화목록 복귀 확인 (${idx + 1}/3 생략)")
+                    triggerRefreshAfterReturn()
                     return@postDelayed
                 }
                 val dm = resources.displayMetrics
@@ -320,6 +338,7 @@ class AutoReplyAccessibilityService : AccessibilityService() {
                             performGlobalAction(GLOBAL_ACTION_BACK)
                             AppState.addLog("뒤로가기", "시스템 뒤로가기 보조 실행")
                         }
+                        triggerRefreshAfterReturn()
                     }, 600L)
                 }
             }, startDelayMs + offset)
