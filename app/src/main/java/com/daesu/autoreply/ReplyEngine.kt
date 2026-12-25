@@ -129,6 +129,23 @@ object ReplyEngine {
     )
 
     private val lastByRoom = HashMap<String, String>()
+    private val fallbackBag = ArrayList<String>()
+    private var lastFallback = ""
+
+    private fun pickFallback(): String {
+        if (fallbackBag.isEmpty()) {
+            fallbackBag.addAll(fallbackReplies.shuffled(Random.Default))
+            if (fallbackBag.size > 1 && fallbackBag.first() == lastFallback) {
+                val swapIdx = Random.nextInt(1, fallbackBag.size)
+                val tmp = fallbackBag[0]
+                fallbackBag[0] = fallbackBag[swapIdx]
+                fallbackBag[swapIdx] = tmp
+            }
+        }
+        val chosen = sanitize(fallbackBag.removeAt(0))
+        lastFallback = chosen
+        return chosen
+    }
 
     fun sanitize(raw: String): String {
         val noEmoji = emojiRegex.replace(raw, "")
@@ -177,7 +194,7 @@ object ReplyEngine {
         if (nightByeRegex.containsMatchIn(text)) return pick(room, nightByeReplies)
         if (greetingRegex.containsMatchIn(text)) return pick(room, greetingReplies)
 
-        // Fallback: 100% calm general fallback text (photo auto-send removed)
-        return pick(room, fallbackReplies)
+        // Fallback: 100% calm general fallback text via shuffle bag (no repeats until all 30 are used)
+        return pickFallback()
     }
 }
