@@ -223,31 +223,52 @@ class AutoReplyAccessibilityService : AccessibilityService() {
         }
         edit.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
 
-        handler.postDelayed({
-            val fresh = rootInActiveWindow ?: root
-            val sendBtn = findSendButton(fresh)
-            if (sendBtn != null) {
-                sendBtn.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            } else {
-                val dm = resources.displayMetrics
-                tap(dm.widthPixels * 0.91f, dm.heightPixels * 0.885f)
-            }
-        }, 2450L)
+        val delays = listOf(2450L, 3250L, 4050L)
+        delays.forEachIndexed { idx, delayMs ->
+            handler.postDelayed({
+                val fresh = rootInActiveWindow ?: root
+                val sendBtn = findSendButton(fresh)
+                if (sendBtn != null) {
+                    val r = Rect()
+                    sendBtn.getBoundsInScreen(r)
+                    if (sendBtn.isClickable) {
+                        sendBtn.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                    }
+                    if (!r.isEmpty) {
+                        tap(r.centerX().toFloat(), r.centerY().toFloat())
+                    }
+                    AppState.addLog("전송", "전송 버튼 클릭 (${idx + 1}/3) (${r.centerX()}, ${r.centerY()})")
+                } else {
+                    val dm = resources.displayMetrics
+                    val fx = dm.widthPixels * 0.87f
+                    val fy = dm.heightPixels * 0.865f
+                    tap(fx, fy)
+                    AppState.addLog("전송", "전송 좌표 클릭 (${idx + 1}/3) (${fx.toInt()}, ${fy.toInt()})")
+                }
+            }, delayMs)
+        }
     }
 
     private fun findSendButton(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         val dm = resources.displayMetrics
-        var found: AccessibilityNodeInfo? = null
+        var clickableFound: AccessibilityNodeInfo? = null
+        var anyFound: AccessibilityNodeInfo? = null
         traverse(root) { n ->
-            if (found != null || !n.isVisibleToUser || !n.isClickable) return@traverse
+            if (!n.isVisibleToUser) return@traverse
             val label = (n.text?.toString().orEmpty() + " " + n.contentDescription?.toString().orEmpty()).trim()
             if (label.contains("전송") || label.contains("보내기") || label.equals("send", ignoreCase = true)) {
                 val r = Rect()
                 n.getBoundsInScreen(r)
-                if (r.centerY() > dm.heightPixels * 0.55f) found = n
+                if (r.centerY() > dm.heightPixels * 0.55f) {
+                    if (n.isClickable && clickableFound == null) {
+                        clickableFound = n
+                    } else if (anyFound == null) {
+                        anyFound = n
+                    }
+                }
             }
         }
-        return found
+        return clickableFound ?: anyFound
     }
 
     private fun sendPhotoSequence() {
